@@ -1,0 +1,63 @@
+"""Tests for Human DM mode (zero API key), Co-DM assist, Whisper, and Rules/Help embeds."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from dnd_dm_bot.bot import build_help_embed, build_rules_embed
+from dnd_dm_bot.content_loader import load_game_content
+from dnd_dm_bot.database import GameDatabase
+from dnd_dm_bot.dm_engine import GeminiDMEngine
+
+
+def test_human_dm_mode_works_without_gemini_api_key(tmp_path: Path) -> None:
+    content = load_game_content(Path(__file__).resolve().parent.parent / "content")
+    db = GameDatabase(tmp_path / "human_dm.db")
+
+    # Empty API key must NOT crash initialization
+    engine = GeminiDMEngine(api_key="", model="gemini-2.5-flash", db=db, content=content)
+    assert engine.ai_enabled is False
+
+    camp = engine.start_campaign_human_dm(channel_id=501, keep_characters=True)
+    assert "สุริยันดับใต้หุบผาคริสตัล" in camp.title
+    assert camp.auto_listen is False
+    assert camp.lantern_hours == 6
+
+    # Calling AI-only method without key raises clear Thai guidance
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
+        engine.handle_player_action(501, "เว็กซ์", "ทดสอบ")
+
+
+def test_co_dm_assist_does_not_pollute_player_history_and_whisper_works(tmp_path: Path) -> None:
+    content = load_game_content(Path(__file__).resolve().parent.parent / "content")
+    db = GameDatabase(tmp_path / "codm.db")
+
+    class FakeModels:
+        def generate_content(self, model: str, contents: Any, config: Any) -> Any:
+            return SimpleNamespace(text="แนะนำให้โครินเสนอทางหนีผ่านตรอกเสียงกระซิบ [8] ครับ")
+
+    class FakeClient:
+        models = FakeModels()
+
+    engine = GeminiDMEngine("test", "gemini-2.5-flash", db, content, client=FakeClient())
+    engine.start_campaign_human_dm(502)
+
+    advice = engine.assist_dm(502, "ผู้เล่นเผลอจุดไฟเผาโรงหลอม ควรรับมือยังไงดี")
+    assert "โคริน" in advice
+    assert db.count_messages(502) == 0  # History must remain untouched!
+
+    whisper_res = engine.handle_whisper_action(502, "เว็กซ์", "แอบหยิบกุญแจใต้โต๊ะ")
+    assert whisper_res.narrative
+    assert db.count_messages(502) == 2
+
+
+def test_rules_and_help_embeds_build_within_discord_limits() -> None:
+    for embed in (build_rules_embed(compact=True), build_rules_embed(compact=False), build_help_embed()):
+        assert embed.title
+        assert len(embed.fields) >= 2
+        for f in embed.fields:
+            assert len(f.value or "") <= 1024

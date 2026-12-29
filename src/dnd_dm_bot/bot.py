@@ -148,6 +148,134 @@ def build_tool_events_embed(events: list[str]) -> discord.Embed:
     )
 
 
+def build_rules_embed(compact: bool = False) -> discord.Embed:
+    """Build either a compact welcome rules card (for /dm_start) or full rules reference (for /rules)."""
+    if compact:
+        embed = discord.Embed(
+            title="📜 คู่มือเริ่มต้นแคมเปญ: สุริยันดับใต้หุบผาคริสตัล",
+            description=(
+                "ยินดีต้อนรับสู่ **หุบเขาอาเอเธลวาร์น**! อ่านกติกาหลัก 4 ข้อนี้ก่อนออกผจญภัย "
+                "(เปิดดูละเอียดภายหลังได้ทุกเมื่อด้วย `/rules` และดูคำสั่งทั้งหมดด้วย `/help`)"
+            ),
+            color=discord.Color.dark_gold(),
+        )
+        embed.add_field(
+            name="🎮 เริ่มต้นไวใน 3 ขั้น",
+            value=(
+                "1. เลือกตัวละครด้วย `/char_roster` (พรีวิว 7 สาย) หรือสร้างเองด้วย `/char_create`\n"
+                "2. ดูการ์ด/เงิน/สกิลของตัวเองแบบส่วนตัวด้วย `/char_sheet` และดูแผนที่ด้วย `/map`\n"
+                "3. ทอยเต๋าด้วย `/roll` • พักด้วย `/rest` • เติมน้ำมัน/ดื่มยาด้วย `/use_item`"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="⚙️ กติกาเฉพาะแคมเปญ (4 ระบบหลัก)",
+            value=(
+                "• 🌑 **Eclipse Clock (0–10):** ยิ่งเดินหน้าโลกยิ่งมืดและอันตราย เต็ม 10 เกิดมหาสุริยคราส!\n"
+                "• 🌫️ **Ash-Taint (0–5):** โดนหมอก/คำสาปทอย CON Save `DC = 10 + T` (มีทั้งพลังเงาและคำสาป, Lv.5 เสียสติ!)\n"
+                "• 🏮 **ตะเกียงอำพัน:** น้ำมัน 1 ขวดอยู่ได้ **6 ชม.** หากดับในหมอกต้องทอยต้าน Ash-Taint ทุก 1 ชม.\n"
+                "• ⚖️ **3 ขั้วอำนาจ (-3 ถึง +3):** ค่าถึง `+2` ได้โบนัสและกำลังเสริมศึกสุดท้าย, ต่ำกว่า `-2` โดนคว่ำบาตร/ตามล่า"
+            ),
+            inline=False,
+        )
+        return embed
+
+    embed = discord.Embed(
+        title="📖 กติกาเฉพาะแคมเปญ: สุริยันดับใต้หุบผาคริสตัล (Aethel-Varn)",
+        description="กฎเสริมทั้งหมดทำงานร่วมกับ D&D 5e (Level 1 → Level 5)",
+        color=discord.Color.dark_gold(),
+    )
+    embed.add_field(
+        name="🌑 1. นาฬิกาจันทรคราส (Eclipse Clock: 0–10)",
+        value=(
+            "• **0–2 (รุ่งสางสลัว):** ปกติ น้ำมันตะเกียง 1 ขวดอยู่ได้ 6 ชม.\n"
+            "• **3–5 (อัสดงคืบคลาน):** Darkvision ลดลงครึ่งหนึ่ง; Undead/Shadow ได้ `+1` Attack\n"
+            "• **6–8 (รัตติกาลอำมหิต):** **ห้าม Long Rest นอก Sanctuary**; การฮีลในที่มืดลดลงครึ่งหนึ่ง\n"
+            "• **9–10 (มหาสุริยคราส):** แสงเมืองหลวงดับ เริ่มศึก Final Siege ทันที!\n"
+            "*เดินหน้า (+1):* พัก Long Rest ในหมอกครบ 2 ครั้ง, Downtime ครบ 7 วัน, แพ้ศึก/ล้มเหลว\n"
+            "*ถอยหลัง (-1):* จุดไฟเสาสุริยันโบราณใหม่ หรือคืนเศษศิลาสุริยันเข้าแท่นบูชา"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🌫️ 2. มลทินเถ้าถ่าน (Ash-Taint: 0–5 | CON Save DC = 10 + T)",
+        value=(
+            "• **T=1 เสียงกระซิบ:** ✨ Adv. Arcana/Religion (เงา/คำสาป) | ☠️ Disadv. Perception ไกล >30 ฟุต\n"
+            "• **T=2 โลหิตสีเทา:** ✨ เพิ่มดาเมจ `+1d4` Necrotic (1/เทิร์น) | ☠️ **Max HP ลดลงเท่ากับเลเวล**\n"
+            "• **T=3 ตากระจก:** ✨ มองเห็นใน Magical Darkness 60 ฟุต | ☠️ ฮีลจากเวทแสงลด 50%\n"
+            "• **T=4 เงาแยกส่วน:** ✨ HP 0 กลับมา 1 HP ได้ 1/วัน (แลก +1 Taint) | ☠️ Disadv. Persuasion\n"
+            "• **T=5 กลวงเปล่า:** ☠️ สูญเสียสติสัมปชัญญะ ตกอยู่ใต้การควบคุมของ DM!\n"
+            "*วิธีล้าง:* ดื่ม **ยาหยาดสุริยัน** (`/use_item`) หรือแช่ **บ่อน้ำศิลาขาว** ในนครากระจกเงา"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🏮 3. ตะเกียงอำพัน & การพักผ่อน (/rest, /use_item)",
+        value=(
+            "• น้ำมัน 1 ขวด = **6 ชม.** (เดินทาง/พักในหมอกจะหักชั่วโมงอัตโนมัติ)\n"
+            "• **Sanctuary:** Short/Long Rest ได้ปกติ (ฟื้น HP เต็ม)\n"
+            "• **ในเขตหมอก:** Long Rest ป้องกัน Exhaustion + ฟื้น Hit Dice ครึ่งเดียว *(ไม่ฟื้น HP เต็ม)* + ทอยเหตุการณ์ `1d8`"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="⚖️ 4. ความสัมพันธ์ 3 ขั้วอำนาจ (-3 ถึง +3)",
+        value=(
+            "• **ภาคีผู้เฝ้าสุริยัน:** `>= +2` เข้าคลังแสง/บ่อชำระล้างฟรี | `<= -2` โดนส่งมือสังหารล่า\n"
+            "• **สหภาพโคมไฟ:** `>= +2` ซื้อน้ำมัน/ของครึ่งราคา + รถม้าลับ | `<= -2` พ่อค้าคว่ำบาตร\n"
+            "• **กลุ่มผู้กระซิบในกระจก:** `>= +2` คัมภีร์ต้องห้าม + ทางลับขึ้นหอคอย | `<= -2` โดนสาป/ขัดขวาง"
+        ),
+        inline=False,
+    )
+    return embed
+
+
+def build_help_embed() -> discord.Embed:
+    embed = discord.Embed(
+        title="🧭 คู่มือคำสั่งทั้งหมดของบอท (รองรับทั้ง Human DM และ AI DM)",
+        description="คำสั่งดูการ์ดและคู่มือจะแสดงแบบ **เห็นเฉพาะคุณคนเดียว** เพื่อไม่ให้ห้องแชทรกครับ",
+        color=discord.Color.blurple(),
+    )
+    embed.add_field(
+        name="🧑 คำสั่งสำหรับผู้เล่น (Player)",
+        value=(
+            "• `/char_roster` — พรีวิวเทียบตัวละครเริ่มต้น 7 สายแล้วกดเลือก\n"
+            "• `/char_preset` / `/char_create` — เลือกตัวเริ่มต้นหรือสร้างตัวละครเอง\n"
+            "• `/char_sheet [member] [public]` — ดู Player Card/เงิน/สกิล (ค่าเริ่มต้นเห็นคนเดียว)\n"
+            "• `/char_levelup` / `/char_upgrade` — เลเวลอัป Lv.1→5 และอัปค่าพลัง/ฝึกทักษะ\n"
+            "• `/roll` — ทอยเต๋า (`1d20+5`, `adv`, `dis`, `4d6dl1`)\n"
+            "• `/use_item` / `/rest` — เติมน้ำมัน/ดื่มยา และพัก Short/Long Rest\n"
+            "• `/map` / `/party` / `/clues` / `/time` / `/rules` — ดูแผนที่ สถานะตี้ เบาะแส เวลา และกติกา"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🎭 คำสั่งคุมเกมสำหรับ Human DM (Admin หรือ Role `DM`)",
+        value=(
+            "• `/dm_start human_dm:True` — เริ่มแคมเปญแบบคุณเป็น DM เอง (ไม่เรียก AI)\n"
+            "• `/dm_state` — ปรับ Eclipse Clock, ตะเกียง, ชื่อเสียงฝ่าย, วัน/เวลา, ฉาก\n"
+            "• `/dm_char_edit` — แก้ HP, AC, XP, ทอง, Ash-Taint, Conditions, ไอเทม\n"
+            "• `/dm_xp` — แจก XP ให้ทั้งปาร์ตี้หรือรายคนในคำสั่งเดียว\n"
+            "• `/dm_clue` — จดเบาะแสลง `/clues` หรือตั้ง World Flag\n"
+            "• `/dm_mist` — สุ่มตารางเหตุการณ์ในหมอก `1d8` (เลือกซ่อนหลังฉากบัง DM ได้)\n"
+            "• `/time advance_hours:...` — เลื่อนเวลาพร้อมหักตะเกียงและนับ Downtime 7 วัน\n"
+            "• `/dm_assist` — แอบปรึกษา AI หลังฉากบัง DM แบบเห็นคนเดียว!"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🤖 คำสั่งเมื่อเล่นกับ AI DM (Gemini)",
+        value=(
+            "• `/dm_start human_dm:False` — ให้ AI เปิดฉากและเริ่มแคมเปญ\n"
+            "• `/dm_action` — ส่งการกระทำของตัวละคร (หรือแท็กชื่อบอท)\n"
+            "• `/dm_whisper` — ส่งการกระทำลับให้ AI DM ตอบแบบเห็นเฉพาะคุณคนเดียว\n"
+            "• `/dm_mode` / `/dm_summary` / `/dm_undo` / `/dm_reload` — คุมโหมด Auto-DM และความจำ"
+        ),
+        inline=False,
+    )
+    return embed
+
+
 def build_character_embed(char: Character, content: GameContent, is_preview: bool = False) -> discord.Embed:
     pb = content.proficiency_bonus(char.level)
     skill_map = content.skill_abilities
@@ -501,9 +629,16 @@ class DnDDMBot(discord.Client):
                 await interaction.followup.send(content=chunk)
 
     def _register_commands(self) -> None:
-        @self.tree.command(name="dm_start", description="[DM/Admin] เริ่มหรือรีเซ็ตแคมเปญ D&D ใหม่ในห้องนี้จากไฟล์ใน content/")
-        @app_commands.describe(keep_characters="เก็บตัวละครที่สร้างไว้ในห้องนี้ต่อหรือไม่ (ค่าเริ่มต้น: เก็บไว้)")
-        async def dm_start(interaction: discord.Interaction, keep_characters: bool = True) -> None:
+        @self.tree.command(name="dm_start", description="[DM/Admin] เริ่มหรือรีเซ็ตแคมเปญใหม่ (รองรับทั้งโหมด AI DM และ Human DM เอง)")
+        @app_commands.describe(
+            human_dm="True = คุณเป็น DM เล่าเรื่องเอง (ไม่เรียก AI) | False = ให้ AI DM เล่าฉากเปิดเรื่อง",
+            keep_characters="เก็บตัวละครที่สร้างไว้ในห้องนี้ต่อหรือไม่ (ค่าเริ่มต้น: เก็บไว้)",
+        )
+        async def dm_start(
+            interaction: discord.Interaction,
+            human_dm: bool = False,
+            keep_characters: bool = True,
+        ) -> None:
             if interaction.channel_id is None:
                 return
             if not is_dm_or_admin(interaction):
@@ -515,6 +650,26 @@ class DnDDMBot(discord.Client):
             channel_id = interaction.channel_id
 
             async def _execute_start(target_interaction: discord.Interaction, from_button: bool = False) -> None:
+                rules_embed = build_rules_embed(compact=True)
+
+                if human_dm:
+                    self.content = load_game_content(self.config.content_dir)
+                    self.engine.reload_content(self.content)
+                    camp = self.engine.start_campaign_human_dm(channel_id, keep_characters=keep_characters)
+                    intro_msg = (
+                        f"🎭 **เริ่มแคมเปญ `{camp.title}` (โหมด Human DM — ผู้คุมเกม: {interaction.user.mention})**\n"
+                        f"• 📍 จุดเริ่มต้น: **{camp.location}** | 🕰️ วันที่ {camp.day} เวลา {camp.hour:02d}:00 น.\n"
+                        f"• 🏮 แสงตะเกียงเริ่มต้น: **{camp.lantern_hours} ชม.** | 🌑 Eclipse Clock: **0/10**\n"
+                        "*(ใช้ `/char_roster` เลือกตัวละคร, `/map` ดูแผนที่, และ DM ใช้ `/dm_state`, `/dm_xp`, `/dm_mist`, `/dm_assist` คุมเกมได้เลย!)*"
+                    )
+                    if from_button:
+                        await target_interaction.response.edit_message(content="✅ รีเซ็ตและเริ่มแคมเปญโหมด Human DM แล้ว!", view=None)
+                        if target_interaction.channel is not None:
+                            await target_interaction.channel.send(content=intro_msg, embed=rules_embed)
+                    else:
+                        await target_interaction.response.send_message(content=intro_msg, embed=rules_embed)
+                    return
+
                 if from_button:
                     await target_interaction.response.edit_message(content="⏳ กำลังเริ่มแคมเปญใหม่และสร้างฉากเปิด...", view=None)
                 else:
@@ -534,27 +689,185 @@ class DnDDMBot(discord.Client):
                         await target_interaction.followup.send(f"⚠️ เริ่มแคมเปญไม่สำเร็จ: `{exc}`")
                         return
                     if from_button and target_interaction.channel is not None:
+                        await target_interaction.channel.send(embed=rules_embed)
                         await self._send_turn_result_to_channel(target_interaction.channel, result)
                     else:
+                        await target_interaction.followup.send(embed=rules_embed)
                         await self._send_turn_result_followup(target_interaction, result)
 
             existing = self.db.get_campaign(channel_id)
-            if existing and existing.turn_count > 0:
+            if existing and (existing.turn_count > 0 or existing.clues or existing.eclipse_clock > 0):
                 char_note = "เก็บตัวละครไว้" if keep_characters else "**ลบตัวละครทั้งหมดด้วย**"
+                mode_note = "โหมด Human DM" if human_dm else "โหมด AI DM"
                 view = ConfirmActionView(
                     owner_id=interaction.user.id,
                     on_confirm=lambda btn_inter: _execute_start(btn_inter, from_button=True),
                     confirm_label="ยืนยันรีเซ็ตแคมเปญ",
                 )
                 await interaction.response.send_message(
-                    f"⚠️ ห้องนี้มีแคมเปญ **{existing.title}** เล่นไปแล้ว {existing.turn_count} เทิร์น!\n"
-                    f"การกดยืนยันจะล้างประวัติแชท รีเซ็ต Eclipse Clock, ตะเกียง, ชื่อเสียง และเบาะแสทั้งหมด ({char_note})",
+                    f"⚠️ ห้องนี้มีแคมเปญ **{existing.title}** กำลังเล่นอยู่แล้ว!\n"
+                    f"การกดยืนยันจะรีเซ็ตประวัติ Eclipse Clock, ตะเกียง, ชื่อเสียง และเบาะแสทั้งหมดแล้วเริ่มใหม่ใน **{mode_note}** ({char_note})",
                     view=view,
                     ephemeral=True,
                 )
                 return
 
             await _execute_start(interaction, from_button=False)
+
+        @self.tree.command(name="rules", description="ดูกติกาเฉพาะแคมเปญ สุริยันดับใต้หุบผาคริสตัล (Eclipse Clock, Ash-Taint, ตะเกียง, 3 ฝ่าย)")
+        @app_commands.describe(public="True = โพสต์ลงห้องรวมให้ทุกคนดู | False = เห็นเฉพาะคุณคนเดียว (ค่าเริ่มต้น)")
+        async def rules_cmd(interaction: discord.Interaction, public: bool = False) -> None:
+            await interaction.response.send_message(embed=build_rules_embed(compact=False), ephemeral=not public)
+
+        @self.tree.command(name="help", description="ดูคู่มือคำสั่งทั้งหมดของบอท (Player / Human DM / AI DM)")
+        @app_commands.describe(public="True = โพสต์ลงห้องรวมให้ทุกคนดู | False = เห็นเฉพาะคุณคนเดียว (ค่าเริ่มต้น)")
+        async def help_cmd(interaction: discord.Interaction, public: bool = False) -> None:
+            await interaction.response.send_message(embed=build_help_embed(), ephemeral=not public)
+
+        @self.tree.command(name="dm_xp", description="[DM/Admin] แจก XP ให้ทั้งปาร์ตี้หรือตัวละครเฉพาะคน พร้อมแจ้งเตือนคนที่พร้อมเลเวลอัป")
+        @app_commands.describe(
+            amount="จำนวน XP ที่ต้องการแจก เช่น 150 หรือ 300",
+            target="ใส่ 'all' เพื่อแจกทั้งปาร์ตี้ หรือใส่ชื่อตัวละครเฉพาะคน",
+            reason="เหตุผล เช่น 'เคลียร์สุสานใต้โบสถ์แสงจางสำเร็จ'",
+        )
+        async def dm_xp(
+            interaction: discord.Interaction,
+            amount: app_commands.Range[int, 1, 50000],
+            target: str = "all",
+            reason: str = "",
+        ) -> None:
+            if interaction.channel_id is None:
+                return
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 คำสั่งนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ", ephemeral=True
+                )
+                return
+            try:
+                updated_list = self.db.award_xp(interaction.channel_id, target, amount)
+            except KeyError as exc:
+                await interaction.response.send_message(f"⚠️ {exc}", ephemeral=True)
+                return
+            if not updated_list:
+                await interaction.response.send_message("ยังไม่มีตัวละครในห้องนี้ครับ", ephemeral=True)
+                return
+            ready = [
+                c.name
+                for c, _, new_xp in updated_list
+                if c.level + 1 <= self.content.max_level and new_xp >= self.content.xp_threshold(c.level + 1)
+            ]
+            suffix = f" ({reason})" if reason else ""
+            lines = [
+                f"⭐ แจก **+{amount} XP**{suffix} เรียบร้อยแล้ว!"
+                if len(updated_list) > 1
+                else f"⭐ **{updated_list[0][0].name}** ได้รับ **+{amount} XP** (รวม `{updated_list[0][2]} XP`){suffix}"
+            ]
+            if ready:
+                lines.append(f"🆙 พร้อมเลเวลอัปแล้ว: **{', '.join(ready)}** — กด `/char_levelup` ได้เลย!")
+            await interaction.response.send_message("\n".join(lines))
+
+        @self.tree.command(name="dm_clue", description="[DM/Admin] บันทึกเบาะแสสำคัญลงบอร์ด /clues หรือตั้งค่า World Flag ของแคมเปญ")
+        @app_commands.describe(
+            clue="ข้อความเบาะแสที่ปาร์ตี้ค้นพบ (ไม่บังคับหากตั้งเฉพาะ flag)",
+            flag_key="ชื่อคีย์ World Flag เช่น prism_core_status, wickend_sanctuary",
+            flag_value="ค่า World Flag เช่น cracked, lost, intact",
+        )
+        async def dm_clue(
+            interaction: discord.Interaction,
+            clue: str | None = None,
+            flag_key: str | None = None,
+            flag_value: str | None = None,
+        ) -> None:
+            if interaction.channel_id is None:
+                return
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 คำสั่งนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ", ephemeral=True
+                )
+                return
+            if not clue and not flag_key:
+                await interaction.response.send_message("กรุณาระบุ `clue` หรือ `flag_key` อย่างน้อย 1 อย่างครับ", ephemeral=True)
+                return
+            lines: list[str] = []
+            try:
+                if clue and clue.strip():
+                    _, added = self.db.add_clue(interaction.channel_id, clue)
+                    lines.append(f"🔎 บันทึกเบาะแสลง `/clues` แล้ว: **{clue.strip()}**" if added else f"🔎 เบาะแสนี้มีอยู่แล้วใน `/clues`")
+                if flag_key and flag_key.strip():
+                    val = (flag_value or "true").strip()
+                    self.db.set_world_flag(interaction.channel_id, flag_key, val)
+                    lines.append(f"🚩 ตั้งค่า World Flag: `{flag_key.strip()}` = **{val}**")
+            except ValueError as exc:
+                await interaction.response.send_message(f"⚠️ {exc}", ephemeral=True)
+                return
+            await interaction.response.send_message("\n".join(lines))
+
+        @self.tree.command(name="dm_mist", description="[DM/Admin] สุ่มตารางเหตุการณ์กลางคืน/ในหมอกเถ้า 1d8 ทันที")
+        @app_commands.describe(secret="True = เห็นเฉพาะ DM หลังฉากบัง (ค่าเริ่มต้น) | False = ประกาศให้ทุกคนในห้องเห็น")
+        async def dm_mist(interaction: discord.Interaction, secret: bool = True) -> None:
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 คำสั่งนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ", ephemeral=True
+                )
+                return
+            res = roll_dice("1d8")
+            event_text = self.content.mist_encounter(res.total)
+            embed = discord.Embed(
+                title=f"🌫️ สุ่มเหตุการณ์ในหมอกเถ้า (`1d8` = {res.total})",
+                description=event_text,
+                color=discord.Color.dark_purple(),
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=secret)
+
+        @self.tree.command(name="dm_assist", description="[DM/Admin] แอบปรึกษา AI Co-DM หลังฉากบัง (เห็นเฉพาะ DM คนเดียว ไม่บันทึกเข้าแชทผู้เล่น)")
+        @app_commands.describe(question="คำถามหรือสถานการณ์ที่อยากให้ AI ช่วยคิด เช่น บทพูด NPC หรือวิธีรับมือผู้เล่นฉีกบท")
+        async def dm_assist(interaction: discord.Interaction, question: str) -> None:
+            if interaction.channel_id is None:
+                return
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 คำสั่งนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ", ephemeral=True
+                )
+                return
+            await interaction.response.defer(thinking=True, ephemeral=True)
+            try:
+                advice = await asyncio.to_thread(self.engine.assist_dm, interaction.channel_id, question)
+            except Exception as exc:
+                await interaction.followup.send(f"⚠️ ผู้ช่วย AI ตอบไม่ได้: `{exc}`", ephemeral=True)
+                return
+            embed = discord.Embed(
+                title="🧠 ข้อเสนอแนะหลังฉากบัง DM (Co-DM)",
+                description=truncate_text(advice, limit=EMBED_DESC_MAX),
+                color=discord.Color.dark_teal(),
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+
+        @self.tree.command(name="dm_whisper", description="กระซิบส่งการกระทำลับให้ AI DM (คำตอบจะเห็นเฉพาะคุณคนเดียวในห้องรวม)")
+        @app_commands.describe(secret_action="สิ่งที่ตัวละครของคุณแอบทำหรือแอบตรวจสอบโดยไม่ให้เพื่อนเห็น")
+        async def dm_whisper(interaction: discord.Interaction, secret_action: str) -> None:
+            if interaction.channel_id is None:
+                return
+            await interaction.response.defer(thinking=True, ephemeral=True)
+            speaker = self._resolve_speaker_name(interaction.channel_id, interaction.user)
+            lock = self._channel_locks[interaction.channel_id]
+            async with lock:
+                try:
+                    result = await asyncio.to_thread(
+                        self.engine.handle_whisper_action,
+                        interaction.channel_id,
+                        speaker,
+                        secret_action,
+                    )
+                except Exception as exc:
+                    await interaction.followup.send(f"⚠️ ส่งกระซิบลับไม่สำเร็จ: `{exc}`", ephemeral=True)
+                    return
+                chunks = split_discord_message(result.narrative)
+                for idx, chunk in enumerate(chunks):
+                    embed = build_tool_events_embed(result.tool_events) if (idx == len(chunks) - 1 and result.tool_events) else None
+                    if embed:
+                        await interaction.followup.send(content=f"🤫 *(เฉพาะคุณเห็น)*\n{chunk}", embed=embed, ephemeral=True)
+                    else:
+                        await interaction.followup.send(content=f"🤫 *(เฉพาะคุณเห็น)*\n{chunk}", ephemeral=True)
 
         @self.tree.command(name="dm_action", description="ส่งการกระทำหรือคำพูดของตัวละครให้ AI Dungeon Master")
         @app_commands.describe(action="สิ่งที่ตัวละครของคุณต้องการทำหรือพูด")
@@ -1360,22 +1673,32 @@ class DnDDMBot(discord.Client):
                 embed=build_character_embed(updated, self.content),
             )
 
-        @self.tree.command(name="char_sheet", description="ดูการ์ดตัวละครของคุณ (หรือระบุเพื่อนร่วมปาร์ตี้เพื่อดูการ์ดของเพื่อน)")
-        @app_commands.describe(member="(ไม่บังคับ) เลือกเพื่อนร่วมปาร์ตี้เพื่อดูการ์ดตัวละคร")
-        async def char_sheet(interaction: discord.Interaction, member: discord.Member | None = None) -> None:
+        @self.tree.command(name="char_sheet", description="ดูการ์ดตัวละคร เงิน และสกิลแบบส่วนตัว (เลือก public:True หากอยากโชว์ให้เพื่อนดู)")
+        @app_commands.describe(
+            member="(ไม่บังคับ) เลือกเพื่อนร่วมปาร์ตี้เพื่อดูการ์ดตัวละคร",
+            public="True = โพสต์โชว์ในห้องรวม | False = เห็นเฉพาะคุณคนเดียว (ค่าเริ่มต้น)",
+        )
+        async def char_sheet(
+            interaction: discord.Interaction,
+            member: discord.Member | None = None,
+            public: bool = False,
+        ) -> None:
             if interaction.channel_id is None:
                 return
             target_user = member or interaction.user
             char = self.db.get_character_by_user(interaction.channel_id, target_user.id)
             if not char:
                 msg = (
-                    "ยังไม่มีตัวละครของคุณในห้องนี้ครับ ใช้ `/char_preset` (7 ตัวสำเร็จรูป) หรือ `/char_create` เพื่อสร้างได้เลย!"
+                    "ยังไม่มีตัวละครของคุณในห้องนี้ครับ ใช้ `/char_roster` (พรีวิว 7 สาย) หรือ `/char_create` เพื่อสร้างได้เลย!"
                     if target_user.id == interaction.user.id
                     else f"ยังไม่พบตัวละครของ {target_user.display_name} ในห้องนี้ครับ"
                 )
                 await interaction.response.send_message(msg, ephemeral=True)
                 return
-            await interaction.response.send_message(embed=build_character_embed(char, self.content))
+            await interaction.response.send_message(
+                embed=build_character_embed(char, self.content),
+                ephemeral=not public,
+            )
 
         @self.tree.command(name="party", description="ดูสถานะปาร์ตี้ วัน/เวลา นาฬิกาจันทรคราส ตะเกียง และความสัมพันธ์ 3 ขั้วอำนาจ")
         async def party(interaction: discord.Interaction) -> None:

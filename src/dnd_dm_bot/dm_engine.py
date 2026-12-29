@@ -52,13 +52,82 @@ class GeminiDMEngine:
         self.db = db
         self.content = content
         self.max_recent_messages = max_recent_messages
-        self.client = client if client is not None else genai.Client(api_key=api_key)
+        self.api_key = api_key.strip()
+        if client is not None:
+            self.client = client
+        elif self.api_key and self.api_key != "your_gemini_api_key_here":
+            self.client = genai.Client(api_key=self.api_key)
+        else:
+            self.client = None
         self.retry_delays = retry_delays
+
+    @property
+    def ai_enabled(self) -> bool:
+        return self.client is not None
 
     def reload_content(self, new_content: GameContent) -> None:
         self.content = new_content
 
     # ---------- Public Turn API ----------
+
+    def start_campaign_human_dm(self, channel_id: int, keep_characters: bool = True) -> CampaignState:
+        """Initialize/reset a campaign for Human DM mode without calling Gemini API."""
+        return self.db.create_or_reset_campaign(
+            channel_id=channel_id,
+            title=self.content.campaign_title,
+            location=self.content.starting_location,
+            mood=self.content.starting_mood,
+            active_quest=self.content.starting_quest,
+            auto_listen=False,
+            keep_characters=keep_characters,
+            faction_names=self.content.faction_names,
+        )
+
+    def assist_dm(self, channel_id: int, question: str) -> str:
+        """Private behind-the-screen Co-DM brainstorm for a Human DM (does not mutate DB or chat history)."""
+        campaign = self.db.ensure_campaign(
+            channel_id=channel_id,
+            title=self.content.campaign_title,
+            location=self.content.starting_location,
+            mood=self.content.starting_mood,
+            active_quest=self.content.starting_quest,
+            faction_names=self.content.faction_names,
+        )
+        characters = self.db.list_characters(channel_id)
+        system_instruction = self._compose_turn_system_prompt(campaign, characters)
+        prompt = (
+            "[คำถามส่วนตัวหลังฉากบัง DM จาก Human DM — ห้ามพูดกับผู้เล่นโดยตรง]\n"
+            "ช่วยตอบในฐานะผู้ช่วย DM (Co-DM) เป็นภาษาไทยแบบกระชับ ใช้งานได้ทันที "
+            "โดยอ้างอิงความลับ DM-only, กฎ Fail-Forward และสถานะปาร์ตี้ปัจจุบัน:\n\n"
+            f"{question.strip()}"
+        )
+        response = self._generate_with_retry(
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.7,
+            ),
+        )
+        return (response.text or "").strip() or "*(ผู้ช่วย DM ยังไม่มีข้อเสนอแนะ ลองถามใหม่อีกครั้งครับ)*"
+
+    def handle_whisper_action(
+        self, channel_id: int, player_display_name: str, secret_action: str
+    ) -> DMTurnResult:
+        """Process a private player whisper action with AI DM (marked as secret in prompt)."""
+        self.db.ensure_campaign(
+            channel_id=channel_id,
+            title=self.content.campaign_title,
+            location=self.content.starting_location,
+            mood=self.content.starting_mood,
+            active_quest=self.content.starting_quest,
+            faction_names=self.content.faction_names,
+        )
+        return self._run_dm_turn(
+            channel_id=channel_id,
+            speaker=f"[กระซิบลับ] {player_display_name}",
+            user_message=f"(การกระทำลับที่เพื่อนในปาร์ตี้ไม่เห็น) {secret_action}",
+            record_user_message=True,
+        )
 
     def start_campaign(self, channel_id: int, keep_characters: bool = True) -> DMTurnResult:
         """Initialize/reset a campaign in a channel and narrate the opening scene."""
@@ -136,6 +205,10 @@ class GeminiDMEngine:
     # ---------- Internal Execution ----------
 
     def _generate_with_retry(self, contents: Any, config: types.GenerateContentConfig) -> Any:
+        if self.client is None:
+            raise RuntimeError(
+                "ยังไม่ได้ตั้งค่า GEMINI_API_KEY ในไฟล์ .env (หากต้องการเล่นแบบ Human DM เองโดยไม่ใช้ AI ให้ใช้ /dm_start human_dm:True ได้เลยครับ)"
+            )
         attempts = len(self.retry_delays) + 1
         for attempt in range(attempts):
             try:
