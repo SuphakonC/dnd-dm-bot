@@ -252,12 +252,11 @@ def build_help_embed() -> discord.Embed:
     embed.add_field(
         name="🎭 คำสั่งคุมเกมสำหรับ Human DM (Admin หรือ Role `DM`)",
         value=(
+            "• `/dm_setup_server` — สร้าง Role `DM`/`Player`, ห้อง 5 ห้อง และปักหมุดกติกา/โพยลับอัตโนมัติ!\n"
+            "• `/dm_role` — แจกหรือถอด Role `Player` / `DM` ให้เพื่อนในเซิร์ฟเวอร์\n"
+            "• `/dm_lore` — เปิดโพยความลับ DM-only, NPC, ห้อง R1-R6, Stat บอส, Fail-Forward (เห็นคนเดียว)\n"
             "• `/dm_start human_dm:True` — เริ่มแคมเปญแบบคุณเป็น DM เอง (ไม่เรียก AI)\n"
-            "• `/dm_state` — ปรับ Eclipse Clock, ตะเกียง, ชื่อเสียงฝ่าย, วัน/เวลา, ฉาก\n"
-            "• `/dm_char_edit` — แก้ HP, AC, XP, ทอง, Ash-Taint, Conditions, ไอเทม\n"
-            "• `/dm_xp` — แจก XP ให้ทั้งปาร์ตี้หรือรายคนในคำสั่งเดียว\n"
-            "• `/dm_clue` — จดเบาะแสลง `/clues` หรือตั้ง World Flag\n"
-            "• `/dm_mist` — สุ่มตารางเหตุการณ์ในหมอก `1d8` (เลือกซ่อนหลังฉากบัง DM ได้)\n"
+            "• `/dm_state` / `/dm_char_edit` / `/dm_xp` / `/dm_clue` / `/dm_mist` — คุมโลก ตัวละคร XP เบาะแส และหมอก\n"
             "• `/time advance_hours:...` — เลื่อนเวลาพร้อมหักตะเกียงและนับ Downtime 7 วัน\n"
             "• `/dm_assist` — แอบปรึกษา AI หลังฉากบัง DM แบบเห็นคนเดียว!"
         ),
@@ -273,6 +272,116 @@ def build_help_embed() -> discord.Embed:
         ),
         inline=False,
     )
+    return embed
+
+
+def build_dm_lore_embed(section: str, content: GameContent) -> discord.Embed:
+    """Build a DM-only behind-the-screen reference embed straight from content/ YAML files."""
+    key = section.strip().lower()
+
+    if key == "secrets":
+        secrets = content.world.get("dm_only_secrets") or []
+        acts = content.quests.get("main_quests") or []
+        embed = discord.Embed(
+            title="🔒 [DM-ONLY] ความลับเบื้องหลัง & โครงเรื่อง 4 องก์",
+            description="⚠️ ห้ามเปิดเผยความจริงทั้ง 3 ข้อนี้ตั้งแต่ต้น ให้หยอดเบาะแสตามจังหวะ",
+            color=discord.Color.dark_red(),
+        )
+        secret_lines = "\n".join(f"• {s}" for s in secrets) or "• (ไม่มีข้อมูล)"
+        embed.add_field(name="🗝️ ความจริงเบื้องหลังทั้ง 3 ข้อ", value=truncate_text(secret_lines), inline=False)
+        for act in acts:
+            if not isinstance(act, dict):
+                continue
+            title = f"{act.get('title', '')} ({act.get('level_range', '')})"
+            body = str(act.get("summary") or "")
+            if act.get("twist"):
+                body += f"\n**จุดหักมุม:** {act['twist']}"
+            if act.get("endings"):
+                end_names = ", ".join(str(e.get("name", e)) if isinstance(e, dict) else str(e) for e in act["endings"])
+                body += f"\n**ฉากจบ:** {end_names}"
+            embed.add_field(name=truncate_text(title, 250), value=truncate_text(body), inline=False)
+        return embed
+
+    if key == "npcs":
+        npcs = content.npcs.get("npcs") or []
+        embed = discord.Embed(
+            title="🔒 [DM-ONLY] โพยตัวละคร NPC และความลับ",
+            color=discord.Color.dark_red(),
+        )
+        for npc in npcs[:10]:
+            if not isinstance(npc, dict):
+                continue
+            lines = [
+                f"**บทบาท:** {npc.get('role', '-')} ({npc.get('faction', '-')})",
+                f"**บุคลิก:** {npc.get('personality', '-')}",
+            ]
+            if npc.get("speech_style"):
+                lines.append(f"**วิธีพูด:** {npc['speech_style']}")
+            if npc.get("catchphrase"):
+                lines.append(f"**ประโยคติดปาก:** *\"{npc['catchphrase']}\"*")
+            if npc.get("secret"):
+                lines.append(f"**🔒 ความลับ:** {npc['secret']}")
+            elif npc.get("goal"):
+                lines.append(f"**🎯 เป้าหมาย:** {npc['goal']}")
+            embed.add_field(
+                name=truncate_text(str(npc.get("name", "NPC")), 250),
+                value=truncate_text("\n".join(lines)),
+                inline=False,
+            )
+        return embed
+
+    if key == "reliquary":
+        rooms = content.world.get("sunken_reliquary_dm_key") or {}
+        rel_map = content.get_map("reliquary") or {}
+        embed = discord.Embed(
+            title="🔒 [DM-ONLY] โพยดันเจี้ยน Act I: สุสานใต้โบสถ์แสงจาง [R1–R6]",
+            description=truncate_text(rel_map.get("grid_coordinates", ""), 1800) or None,
+            color=discord.Color.dark_red(),
+        )
+        for room_key, desc in rooms.items():
+            embed.add_field(name=f"🚪 {room_key}", value=truncate_text(str(desc)), inline=False)
+        return embed
+
+    if key == "monsters":
+        monsters = content.items_and_monsters.get("monsters") or []
+        prices = (content.items_and_monsters.get("economy_base_prices_gp") or {}).get("items") or {}
+        embed = discord.Embed(
+            title="🔒 [DM-ONLY] ตาราง Stat มอนสเตอร์ บอส และราคากลาง (GP)",
+            color=discord.Color.dark_red(),
+        )
+        monster_lines: list[str] = []
+        for m in monsters:
+            if not isinstance(m, dict):
+                continue
+            atk = m.get("attacks")
+            atk_str = "; ".join(atk) if isinstance(atk, list) else str(atk or "")
+            monster_lines.append(
+                f"• **{m.get('name')}** (CR {m.get('cr', '?')} | AC {m.get('ac', '?')} | HP {m.get('hp', '?')}) — {atk_str}"
+            )
+        half = max(1, (len(monster_lines) + 1) // 2)
+        embed.add_field(name="👹 มอนสเตอร์ช่วงต้น (Act I–II)", value=truncate_text("\n".join(monster_lines[:half])), inline=False)
+        if monster_lines[half:]:
+            embed.add_field(name="🐉 มินิบอส & บอสใหญ่ (Act III–IV)", value=truncate_text("\n".join(monster_lines[half:])), inline=False)
+        if prices:
+            price_lines = [f"• {k}: **{v} GP**" for k, v in prices.items()]
+            embed.add_field(name="🪙 ตารางราคากลาง (GP)", value=truncate_text("\n".join(price_lines)), inline=False)
+        return embed
+
+    cont = content.contingencies or {}
+    act_c = cont.get("act_contingencies") or {}
+    play = cont.get("emergency_playbook") or {}
+    act4_scale = (act_c.get("act_4_ivory_spire_finale") or {}).get("eclipse_boss_scaling") or {}
+    embed = discord.Embed(
+        title="🔒 [DM-ONLY] โพย Fail-Forward, สเกลบอส Act IV & รับมือผู้เล่นฉีกบท",
+        description=truncate_text(str(cont.get("core_principle") or ""), 1000),
+        color=discord.Color.dark_red(),
+    )
+    if act4_scale:
+        scale_lines = [f"• **{k}:** {v}" for k, v in act4_scale.items()]
+        embed.add_field(name="🌑 สเกลบอส Act IV ตาม Eclipse Clock", value=truncate_text("\n".join(scale_lines)), inline=False)
+    if play:
+        play_lines = [f"• **{k}:** {v}" for k, v in play.items()]
+        embed.add_field(name="🚨 DM Emergency Playbook (ผู้เล่นฉีกบท / Soft-TPK)", value=truncate_text("\n".join(play_lines)), inline=False)
     return embed
 
 
@@ -629,6 +738,307 @@ class DnDDMBot(discord.Client):
                 await interaction.followup.send(content=chunk)
 
     def _register_commands(self) -> None:
+        @self.tree.command(name="dm_setup_server", description="[Admin] ให้บอทสร้าง Role DM/Player, หมวด Dungeon and Dragon, ห้องทั้ง 5 ห้อง และปักหมุดกติกาให้อัตโนมัติ")
+        @app_commands.describe(
+            category_name="ชื่อหมวดหมู่ห้อง (ค่าเริ่มต้น: Dungeon and Dragon — หากมีอยู่แล้วจะใช้หมวดเดิม)",
+            repost_pins="True = โพสต์และปักหมุดการ์ดกติกา/โพย DM ซ้ำแม้ห้องมีอยู่แล้ว",
+        )
+        async def dm_setup_server(
+            interaction: discord.Interaction,
+            category_name: str = "Dungeon and Dragon",
+            repost_pins: bool = False,
+        ) -> None:
+            guild = interaction.guild
+            if guild is None or not isinstance(interaction.user, discord.Member):
+                await interaction.response.send_message("คำสั่งนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ Discord เท่านั้นครับ", ephemeral=True)
+                return
+            if not (interaction.user.guild_permissions.administrator or interaction.user.guild_permissions.manage_guild):
+                await interaction.response.send_message(
+                    "🔒 คำสั่ง `/dm_setup_server` จำกัดเฉพาะ **Server Admin** หรือผู้ที่มีสิทธิ์ **Manage Server** เท่านั้นครับ",
+                    ephemeral=True,
+                )
+                return
+
+            me = guild.me
+            missing_perms: list[str] = []
+            if not me.guild_permissions.manage_roles:
+                missing_perms.append("Manage Roles")
+            if not me.guild_permissions.manage_channels:
+                missing_perms.append("Manage Channels")
+            if missing_perms:
+                await interaction.response.send_message(
+                    f"⚠️ บอทยังขาดสิทธิ์ **{', '.join(missing_perms)}** ในเซิร์ฟเวอร์นี้ครับ!\n"
+                    "กรุณาไปที่ **Server Settings → Roles → Role ของบอท** แล้วเปิดสิทธิ์ "
+                    "`Manage Roles`, `Manage Channels`, `Manage Messages` (และลาก Role ของบอทให้อยู่เหนือ Role `DM`/`Player`) แล้วรันคำสั่งนี้อีกครั้งครับ",
+                    ephemeral=True,
+                )
+                return
+
+            await interaction.response.defer(thinking=True, ephemeral=True)
+            report: list[str] = []
+
+            async def _get_or_create_role(role_name: str, color: discord.Color) -> discord.Role:
+                existing_role = next((r for r in guild.roles if r.name.strip().lower() == role_name.lower()), None)
+                if existing_role:
+                    report.append(f"• Role `{existing_role.name}` (มีอยู่แล้ว)")
+                    return existing_role
+                created = await guild.create_role(
+                    name=role_name,
+                    color=color,
+                    mentionable=True,
+                    reason="D&D Bot Server Setup",
+                )
+                report.append(f"• ✨ สร้าง Role `{created.name}` สำเร็จ")
+                return created
+
+            try:
+                dm_role = await _get_or_create_role("DM", discord.Color.gold())
+                player_role = await _get_or_create_role("Player", discord.Color.teal())
+
+                if dm_role not in interaction.user.roles:
+                    try:
+                        await interaction.user.add_roles(dm_role, reason="D&D Bot Setup: assign DM role")
+                        report.append(f"• 🎭 มอบ Role `DM` ให้ {interaction.user.mention} เรียบร้อยแล้ว")
+                    except discord.Forbidden:
+                        report.append("• ℹ️ ไม่สามารถติด Role `DM` ให้อัตโนมัติได้ (กรุณาติดเองหรือเลื่อน Role บอทให้สูงกว่า `DM`)")
+
+                category = next(
+                    (c for c in guild.categories if c.name.strip().lower() == category_name.strip().lower()),
+                    None,
+                )
+                if category:
+                    report.append(f"• 📁 ใช้หมวดหมู่เดิม `{category.name}`")
+                else:
+                    category = await guild.create_category(name=category_name.strip(), reason="D&D Bot Server Setup")
+                    report.append(f"• ✨ สร้างหมวดหมู่ `{category.name}` สำเร็จ")
+
+                everyone = guild.default_role
+                bot_allow = discord.PermissionOverwrite(
+                    view_channel=True,
+                    send_messages=True,
+                    embed_links=True,
+                    attach_files=True,
+                    read_message_history=True,
+                    manage_messages=True,
+                    connect=True,
+                    speak=True,
+                )
+                dm_allow = discord.PermissionOverwrite(
+                    view_channel=True,
+                    send_messages=True,
+                    embed_links=True,
+                    attach_files=True,
+                    read_message_history=True,
+                    manage_messages=True,
+                    connect=True,
+                    speak=True,
+                )
+
+                async def _ensure_text_channel(
+                    ch_name: str,
+                    topic: str,
+                    overwrites: dict[discord.Role | discord.Member, discord.PermissionOverwrite],
+                ) -> tuple[discord.TextChannel, bool]:
+                    existing_ch = next(
+                        (ch for ch in category.text_channels if ch.name.lower() == ch_name.lower()),
+                        None,
+                    )
+                    if existing_ch:
+                        await existing_ch.edit(overwrites=overwrites, topic=topic, reason="D&D Bot Sync Permissions")
+                        report.append(f"• อัปเดตสิทธิ์ห้อง {existing_ch.mention}")
+                        return existing_ch, False
+                    created_ch = await guild.create_text_channel(
+                        name=ch_name,
+                        category=category,
+                        topic=topic,
+                        overwrites=overwrites,
+                        reason="D&D Bot Server Setup",
+                    )
+                    report.append(f"• ✨ สร้างห้อง {created_ch.mention} สำเร็จ")
+                    return created_ch, True
+
+                rules_ch, rules_created = await _ensure_text_channel(
+                    "rules-and-lore",
+                    "กติกาเฉพาะแคมเปญ สุริยันดับใต้หุบผาคริสตัล และคู่มือคำสั่งบอท (อ่านอย่างเดียว)",
+                    {
+                        everyone: discord.PermissionOverwrite(view_channel=True, send_messages=False, read_message_history=True),
+                        player_role: discord.PermissionOverwrite(view_channel=True, send_messages=False, read_message_history=True),
+                        dm_role: dm_allow,
+                        me: bot_allow,
+                    },
+                )
+                if rules_created or repost_pins:
+                    m1 = await rules_ch.send(embed=build_rules_embed(compact=False))
+                    m2 = await rules_ch.send(embed=build_help_embed())
+                    try:
+                        await m1.pin()
+                        await m2.pin()
+                    except discord.Forbidden:
+                        pass
+
+                await _ensure_text_channel(
+                    "aethel-varn-play",
+                    "ห้องเล่นหลักแคมเปญ สุริยันดับใต้หุบผาคริสตัล — ใช้ /char_roster, /dm_start, /roll, /map, /rest ทั้งหมดในห้องนี้",
+                    {
+                        everyone: discord.PermissionOverwrite(view_channel=False),
+                        player_role: discord.PermissionOverwrite(
+                            view_channel=True,
+                            send_messages=True,
+                            read_message_history=True,
+                            use_application_commands=True,
+                        ),
+                        dm_role: dm_allow,
+                        me: bot_allow,
+                    },
+                )
+
+                await _ensure_text_channel(
+                    "bot-testing",
+                    "ห้องทดลองคำสั่งบอทแยกเซฟต่างหาก ไม่กระทบห้องเล่นจริง",
+                    {
+                        everyone: discord.PermissionOverwrite(view_channel=False),
+                        player_role: discord.PermissionOverwrite(view_channel=False),
+                        dm_role: dm_allow,
+                        me: bot_allow,
+                    },
+                )
+
+                dm_ch, dm_created = await _ensure_text_channel(
+                    "dm-screen",
+                    "🔒 ห้องลับหลังฉากบัง DM — เก็บความลับ DM-only โพยห้อง R1-R6 และแอบทอยเต๋า",
+                    {
+                        everyone: discord.PermissionOverwrite(view_channel=False),
+                        player_role: discord.PermissionOverwrite(view_channel=False),
+                        dm_role: dm_allow,
+                        me: bot_allow,
+                    },
+                )
+                if dm_created or repost_pins:
+                    s1 = await dm_ch.send(embed=build_dm_lore_embed("secrets", self.content))
+                    s2 = await dm_ch.send(embed=build_dm_lore_embed("reliquary", self.content))
+                    try:
+                        await s1.pin()
+                        await s2.pin()
+                    except discord.Forbidden:
+                        pass
+
+                voice_name = "โต๊ะผจญภัย"
+                voice_overwrites = {
+                    everyone: discord.PermissionOverwrite(view_channel=False),
+                    player_role: discord.PermissionOverwrite(view_channel=True, connect=True, speak=True),
+                    dm_role: dm_allow,
+                    me: bot_allow,
+                }
+                existing_vc = next(
+                    (vc for vc in category.voice_channels if vc.name == voice_name),
+                    None,
+                )
+                if existing_vc:
+                    await existing_vc.edit(overwrites=voice_overwrites, reason="D&D Bot Sync Permissions")
+                    report.append(f"• อัปเดตสิทธิ์ห้องเสียง 🔊 `{existing_vc.name}`")
+                else:
+                    created_vc = await guild.create_voice_channel(
+                        name=voice_name,
+                        category=category,
+                        overwrites=voice_overwrites,
+                        reason="D&D Bot Server Setup",
+                    )
+                    report.append(f"• ✨ สร้างห้องเสียง 🔊 `{created_vc.name}` สำเร็จ")
+
+            except discord.Forbidden as exc:
+                await interaction.followup.send(
+                    f"⚠️ บอทติดสิทธิ์ไม่เพียงพอระหว่างจัดห้อง: `{exc}`\n"
+                    "กรุณาตรวจสอบว่า Role ของบอทอยู่เหนือ `DM`/`Player` และเปิดสิทธิ์ `Manage Channels` + `Manage Roles` แล้วครับ",
+                    ephemeral=True,
+                )
+                return
+
+            embed = discord.Embed(
+                title="✅ จัดโครงสร้างเซิร์ฟเวอร์ D&D เรียบร้อยแล้ว!",
+                description=truncate_text("\n".join(report), EMBED_DESC_MAX),
+                color=discord.Color.green(),
+            )
+            embed.add_field(
+                name="📌 ขั้นตอนต่อไป",
+                value=(
+                    "1. ใช้ `/dm_role member:@เพื่อน role:Player` เพื่อแจกสิทธิ์เข้าห้องเล่นและห้องเสียงให้เพื่อน\n"
+                    "2. ลองเทสใน `#bot-testing` ด้วย `/dm_start` และ `/char_roster` ได้เลยครับ!"
+                ),
+                inline=False,
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+
+        @self.tree.command(name="dm_role", description="[DM/Admin] แจกหรือถอด Role 'Player' หรือ 'DM' ให้เพื่อนในเซิร์ฟเวอร์")
+        @app_commands.describe(
+            member="เลือกสมาชิกในเซิร์ฟเวอร์",
+            role="เลือก Role (Player สำหรับผู้เล่น หรือ DM สำหรับผู้คุมเกม)",
+            action="add = มอบ Role | remove = ถอด Role",
+        )
+        @app_commands.choices(
+            role=[
+                app_commands.Choice(name="Player (ผู้เล่น • เข้าห้องเล่นและห้องเสียงได้)", value="Player"),
+                app_commands.Choice(name="DM (ผู้คุมเกม • เข้า #dm-screen และใช้คำสั่ง DM ได้)", value="DM"),
+            ],
+            action=[
+                app_commands.Choice(name="มอบ Role (Add)", value="add"),
+                app_commands.Choice(name="ถอด Role (Remove)", value="remove"),
+            ],
+        )
+        async def dm_role_cmd(
+            interaction: discord.Interaction,
+            member: discord.Member,
+            role: str = "Player",
+            action: str = "add",
+        ) -> None:
+            guild = interaction.guild
+            if guild is None:
+                await interaction.response.send_message("คำสั่งนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ Discord เท่านั้นครับ", ephemeral=True)
+                return
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 คำสั่งนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ", ephemeral=True
+                )
+                return
+            target_role = next((r for r in guild.roles if r.name.strip().lower() == role.lower()), None)
+            if not target_role:
+                await interaction.response.send_message(
+                    f"⚠️ ยังไม่พบ Role `{role}` ในเซิร์ฟเวอร์ครับ รัน `/dm_setup_server` ก่อนได้เลย!", ephemeral=True
+                )
+                return
+            try:
+                if action == "remove":
+                    await member.remove_roles(target_role, reason=f"Removed by {interaction.user}")
+                    await interaction.response.send_message(f"✅ ถอด Role **`{target_role.name}`** จาก {member.mention} แล้ว", ephemeral=True)
+                else:
+                    await member.add_roles(target_role, reason=f"Assigned by {interaction.user}")
+                    await interaction.response.send_message(f"✅ มอบ Role **`{target_role.name}`** ให้ {member.mention} เรียบร้อยแล้ว!", ephemeral=True)
+            except discord.Forbidden:
+                await interaction.response.send_message(
+                    "⚠️ บอทไม่มีสิทธิ์แก้ Role นี้ครับ (กรุณาเลื่อน Role ของบอทให้อยู่เหนือ `DM`/`Player` ใน Server Settings)",
+                    ephemeral=True,
+                )
+
+        @self.tree.command(name="dm_lore", description="[DM/Admin] เปิดโพยลับหลังฉากบัง DM (ดึงสดจาก content/ เห็นเฉพาะ DM คนเดียว)")
+        @app_commands.describe(section="เลือกหมวดโพย DM ที่ต้องการดู")
+        @app_commands.choices(
+            section=[
+                app_commands.Choice(name="🗝️ ความลับเบื้องหลังทั้ง 3 ข้อ & โครงเรื่อง 4 องก์", value="secrets"),
+                app_commands.Choice(name="🧑 โพย NPC บุคลิก วิธีพูด และความลับ", value="npcs"),
+                app_commands.Choice(name="⚱️ โพยดันเจี้ยน Act I: สุสานใต้โบสถ์แสงจาง [R1-R6]", value="reliquary"),
+                app_commands.Choice(name="👹 Stat มอนสเตอร์ บอส & ตารางราคากลาง (GP)", value="monsters"),
+                app_commands.Choice(name="🚨 โพย Fail-Forward, สเกลบอส Act IV & Soft-TPK", value="contingencies"),
+            ]
+        )
+        async def dm_lore_cmd(interaction: discord.Interaction, section: str = "secrets") -> None:
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 โพยนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ (กันสปอยล์ผู้เล่น!)",
+                    ephemeral=True,
+                )
+                return
+            embed = build_dm_lore_embed(section, self.content)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+
         @self.tree.command(name="dm_start", description="[DM/Admin] เริ่มหรือรีเซ็ตแคมเปญใหม่ (รองรับทั้งโหมด AI DM และ Human DM เอง)")
         @app_commands.describe(
             human_dm="True = คุณเป็น DM เล่าเรื่องเอง (ไม่เรียก AI) | False = ให้ AI DM เล่าฉากเปิดเรื่อง",

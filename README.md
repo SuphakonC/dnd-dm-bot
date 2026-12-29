@@ -48,7 +48,7 @@
 ### 1. สร้างบอทใน Discord Developer Portal
 1. ไปที่ [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → เมนู **Bot** → **Reset Token**
 2. เปิด **Message Content Intent** ในหน้า Bot
-3. เข้า **OAuth2 → URL Generator** ติ๊ก `bot`, `applications.commands` และสิทธิ์ `Send Messages`, `Embed Links`, `Read Message History`, `View Channels` แล้วเชิญเข้าเซิร์ฟเวอร์
+3. เข้า **OAuth2 → URL Generator** ติ๊ก `bot`, `applications.commands` และสิทธิ์ `Send Messages`, `Embed Links`, `Attach Files`, `Read Message History`, `View Channels` *(และติ๊ก `Manage Channels`, `Manage Roles`, `Manage Messages` เพื่อใช้คำสั่ง `/dm_setup_server` และ `/dm_role` จัดห้องอัตโนมัติ!)* แล้วเชิญเข้าเซิร์ฟเวอร์
 
 ### 2. ขอ Gemini API Key & ตั้งค่า `.env`
 1. สร้างคีย์จาก [Google AI Studio](https://aistudio.google.com/apikey)
@@ -81,6 +81,9 @@ $env:PYTHONPATH="src"
 | `/clues` | ดูบอร์ดเบาะแส หลักฐานที่ค้นพบ สถานะโลก และวัน/เวลาในเกม |
 | `/party` | ดูสมาชิกปาร์ตี้, วัน/เวลา, Eclipse Clock, แสงตะเกียง และความสัมพันธ์ 3 ฝ่าย |
 | `/map` | แสดงแผนที่ภาพความละเอียดสูง (`regional`, `mirrorgate`, `reliquary` Battlemap กริดพิกัด) |
+| `/dm_setup_server` | `[Admin]` สร้าง Role `DM`/`Player`, หมวด `Dungeon and Dragon`, ห้องทั้ง 5 ห้อง (รวม `#dm-screen` ลับ) และปักหมุดกติกาให้อัตโนมัติ |
+| `/dm_role` | `[DM/Admin]` แจกหรือถอด Role `Player` / `DM` ให้เพื่อนในเซิร์ฟเวอร์ |
+| `/dm_lore` | `[DM/Admin]` เปิดโพยลับหลังฉากบัง DM (ความลับ, NPC, ห้อง R1-R6, Stat บอส, Fail-Forward — เห็นคนเดียว) |
 | `/dm_start` | `[DM/Admin]` เริ่มหรือรีเซ็ตแคมเปญ (เลือก `human_dm:True` เป็น DM เอง หรือ `False` ให้ AI เปิดฉาก + การ์ดกติกา) |
 | `/dm_xp` | `[DM/Admin]` แจก XP ให้ทั้งปาร์ตี้ (`all`) หรือรายคนพร้อมแจ้งเตือนคนพร้อมเลเวลอัป |
 | `/dm_clue` | `[DM/Admin]` จดเบาะแสลง `/clues` หรือตั้ง World Flag ของแคมเปญ |

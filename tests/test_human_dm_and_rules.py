@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from dnd_dm_bot.bot import build_help_embed, build_rules_embed
+from dnd_dm_bot.bot import build_dm_lore_embed, build_help_embed, build_rules_embed
 from dnd_dm_bot.content_loader import load_game_content
 from dnd_dm_bot.database import GameDatabase
 from dnd_dm_bot.dm_engine import GeminiDMEngine
@@ -56,7 +56,14 @@ def test_co_dm_assist_does_not_pollute_player_history_and_whisper_works(tmp_path
 
 
 def test_rules_and_help_embeds_build_within_discord_limits() -> None:
-    for embed in (build_rules_embed(compact=True), build_rules_embed(compact=False), build_help_embed()):
+    content = load_game_content(Path(__file__).resolve().parent.parent / "content")
+    embeds = [
+        build_rules_embed(compact=True),
+        build_rules_embed(compact=False),
+        build_help_embed(),
+        *(build_dm_lore_embed(sec, content) for sec in ("secrets", "npcs", "reliquary", "monsters", "contingencies")),
+    ]
+    for embed in embeds:
         assert embed.title
         assert len(embed.fields) >= 2
         for f in embed.fields:
