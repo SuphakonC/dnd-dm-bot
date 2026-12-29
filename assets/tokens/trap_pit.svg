@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="58%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#07080d"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <clipPath id="clipC"><circle cx="128" cy="128" r="102"/></clipPath>
+  </defs>
+  <rect width="256" height="256" fill="#0b0d12"/>
+  <circle cx="128" cy="128" r="118" fill="url(#ring)" stroke="#07080c" stroke-width="3"/>
+  <circle cx="128" cy="128" r="106" fill="none" stroke="#c084fc" stroke-width="2" stroke-dasharray="10 6" opacity="0.85"/>
+  <circle cx="128" cy="128" r="102" fill="url(#bg)"/>
+  <g clip-path="url(#clipC)">
+  <ellipse cx="128" cy="134" rx="74" ry="56" fill="#05060a" stroke="#64748b" stroke-width="4"/>
+  <ellipse cx="128" cy="142" rx="56" ry="38" fill="#090714" stroke="#475569" stroke-width="2"/>
+  <path d="M56,128 L88,106 L74,78 M198,124 L166,104 L184,74 M82,178 L112,164 L106,204 M174,176 L146,164 L156,204" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="104,166 112,126 120,166" fill="#cbd5e1"/>
+  <polygon points="120,172 128,122 136,172" fill="#e2e8f0"/>
+  <polygon points="136,166 144,126 152,166" fill="#cbd5e1"/>
+  <circle cx="128" cy="94" r="24" fill="#a855f7" opacity="0.22"/>
+</g>
+  <circle cx="128" cy="128" r="102" fill="none" stroke="#0b0d12" stroke-width="3"/>
+  <g transform="rotate(0 128 128)"><polygon points="128,8 136,18 128,28 120,18" fill="#c084fc" stroke="#0b0d12" stroke-width="1.5"/></g><g transform="rotate(90 128 128)"><polygon points="128,8 136,18 128,28 120,18" fill="#c084fc" stroke="#0b0d12" stroke-width="1.5"/></g><g transform="rotate(180 128 128)"><polygon points="128,8 136,18 128,28 120,18" fill="#c084fc" stroke="#0b0d12" stroke-width="1.5"/></g><g transform="rotate(270 128 128)"><polygon points="128,8 136,18 128,28 120,18" fill="#c084fc" stroke="#0b0d12" stroke-width="1.5"/></g>
+</svg>

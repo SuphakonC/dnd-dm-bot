@@ -159,6 +159,7 @@
         <canvas id="pv-fog" class="fog-canvas" width="640" height="480"></canvas>
       </div>
     </div>
+    <div id="pv-trap-alert" class="card hidden" style="border-color:var(--danger);background:rgba(127,29,29,0.92);color:#fef2f2;text-align:center;font-weight:700;font-size:15px"></div>
   </div>
 
   <!-- MAIN DM / CAMPAIGN HUB SHELL -->
@@ -205,6 +206,7 @@
         <div class="row">
           <button data-drawer="heroes" class="drawer-btn">🛡️ หมากผู้เล่น (8) ▾</button>
           <button data-drawer="monsters" class="drawer-btn">👹 หมากมอน/บอส ▾</button>
+          <button data-drawer="traps" class="drawer-btn">⚠️ กับดัก/จุดลับ ▾</button>
           <button data-drawer="fog" class="drawer-btn">🌫️ หมอกบังแผนที่ <span id="fog-badge" class="muted"></span> ▾</button>
           <button data-drawer="init" class="drawer-btn">⚔️ ลำดับเทิร์น <span id="init-badge" class="muted"></span> ▾</button>
           <button id="btn-select-mode" class="mini" title="โหมดลากคลุมเลือกหลายหมาก / เดินหมากปกติ (Esc)">🔲 ลากคลุมเลือก</button>
@@ -258,6 +260,27 @@
         <div id="boss-palette-wrap" class="hidden" style="border-top:1px dashed var(--border);padding-top:8px">
           <div class="row" id="boss-palette"></div>
         </div>
+      </div>
+
+      <!-- DRAWER B2: TRAPS, HAZARDS & SECRETS (DM-Only Hidden by Default!) -->
+      <div id="drawer-traps" class="drawer-box hidden">
+        <div class="row between">
+          <div class="row">
+            <strong>⚠️ ถาดหมากกับดัก จุดลับ &amp; สภาพแวดล้อม (DM)</strong>
+            <label class="row muted" style="gap:4px;cursor:pointer">
+              <input id="chk-trap-hidden" type="checkbox" checked /> วางแบบซ่อนจากผู้เล่น (🙈)
+            </label>
+            <label class="row muted" style="gap:4px;cursor:pointer">
+              <input id="chk-trap-autofold" type="checkbox" checked /> พับเก็บอัตโนมัติ
+            </label>
+          </div>
+          <div class="row">
+            <button id="btn-spawn-traps" class="mini primary">🙈 วางกับดักประจำแมพ (แบบซ่อน)</button>
+            <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
+          </div>
+        </div>
+        <div class="row" id="trap-palette"></div>
+        <div class="muted">💡 จอ DM จะเห็นหมากกับดักจางๆ พร้อมค่า DC/ดาเมจ ส่วนจอผู้เล่นจะไม่เห็นเลย จนกว่า DM จะกด <strong>💥 ลั่นกับดัก!</strong> หรือ <strong>👁️ เปิดเผย</strong> (และคลิก <strong>📝 แก้โน้ต/DC</strong> เพื่อตั้งกับดักเองได้อิสระ!)</div>
       </div>
 
       <!-- DRAWER C: FOG OF WAR CONTROLS -->
@@ -322,6 +345,12 @@
         </div>
       </div>
 
+      <!-- LIVE TRAP TRIGGER ALERT BANNER -->
+      <div id="dm-trap-alert" class="inner row between hidden" style="padding:8px 12px;border-color:var(--danger);background:rgba(127,29,29,0.38)">
+        <strong id="dm-trap-alert-text" style="color:#fecaca;font-size:13px"></strong>
+        <button id="btn-dismiss-trap-alert" class="mini danger">× ปิดแจ้งเตือน</button>
+      </div>
+
       <!-- SELECTED TOKEN INSPECTOR -->
       <div id="token-inspector" class="inner row between hidden">
         <div class="row">
@@ -332,14 +361,19 @@
           </div>
         </div>
         <div class="row">
+          <button id="insp-trigger-trap" class="mini danger hidden">💥 ลั่นกับดัก!</button>
+          <button id="insp-disarm-trap" class="mini hidden">✅ ปลดกับดัก</button>
+          <button id="insp-edit-note" class="mini hidden">📝 แก้โน้ต/DC</button>
           <button id="insp-hide-toggle" class="mini">🙈 ซ่อนจากผู้เล่น</button>
-          <span class="muted">HP:</span>
-          <button id="insp-hp-m5" class="mini">-5</button>
-          <button id="insp-hp-m1" class="mini">-1</button>
-          <strong id="insp-hp-val" style="min-width:54px;text-align:center"></strong>
-          <button id="insp-hp-p1" class="mini">+1</button>
-          <button id="insp-hp-p5" class="mini">+5</button>
-          <button id="insp-hp-reset" class="mini">↺ เต็ม</button>
+          <span id="insp-hp-wrap" class="row">
+            <span class="muted">HP:</span>
+            <button id="insp-hp-m5" class="mini">-5</button>
+            <button id="insp-hp-m1" class="mini">-1</button>
+            <strong id="insp-hp-val" style="min-width:54px;text-align:center"></strong>
+            <button id="insp-hp-p1" class="mini">+1</button>
+            <button id="insp-hp-p5" class="mini">+5</button>
+            <button id="insp-hp-reset" class="mini">↺ เต็ม</button>
+          </span>
           <button id="insp-del" class="mini danger">🗑️ ลบ</button>
           <button id="insp-clear-sel" class="mini">✖️ ยกเลิกเลือก</button>
         </div>
@@ -511,11 +545,11 @@
     const MAPS = [
       { id:'regional', label:'🗺️ ภูมิภาค Aethel-Varn', title:'แผนที่ภูมิภาค: หุบเขาอาเอเธลวาร์น', sub:'Pointcrawl Regional Map • 1 ขีด ≈ 1 วันเดินเท้า', img:'../assets/maps/regional_map.jpg', legend:['[A] Ivory Spire — หอคอยศิลาขาว (Act IV)','[B] Mirrorgate — เมืองหลวง Sanctuary (Act II)','[C] Wick-End — หมู่บ้านด่านโคมดับ (จุดเริ่ม Act I)','[D] Astral Vault — หอสังเกตการณ์ดาวตก (Act III)','[E] Ash Lake — ทะเลสาบเถ้า (สมุนไพรลด Taint)','[F] Ash-Cleft Wilds — ป่าหุบผาเพลิง','[G] Iron-Mine Ruins — เหมืองเหล็กเก่า (สาย 2B)','[H] Sunken Reliquary — สุสานใต้โบสถ์แสงจาง (Act I)'], encounter:[{presetId:'lan',x:35,y:62}] },
       { id:'mirrorgate', label:'🏰 เมือง Mirrorgate', title:'เมืองหลวง: นครากระจกเงา', sub:'เมืองกำแพงหิน 3 ชั้น ศูนย์กลางการเมือง 3 ขั้วอำนาจ', img:'../assets/maps/mirrorgate_map.jpg', legend:['[1] Sun Temple','[2] Purification Well (ล้าง Ash-Taint)','[3] Lantern Guild Hall (โคริน)','[4] The Glass Archive (หอสมุดกระจก)','[5] Central Plaza','[6] Forge & Oil Works','[7] Warm Cinder Tavern','[8] Whisper Alley (ตรอกลับ Mirror-Bound)'], encounter:[{presetId:'arkas',x:50,y:24}] },
-      { id:'reliquary', label:'⚱️ Act I (ซ่อน R4)', title:'Act I Battlemap: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)', sub:'16×12 Grid (A–P / 1–12) • 1 ช่อง = 5 ฟุต', img:'../assets/maps/reliquary_battlemap.jpg', legend:['R1 (G2–J4): โถงรับรองร้าง','R2 (B4–D7): ปีกสุสานหิน (Skeleton×2, Ash-Husk×1)','R3 (M4–O7): คลังน้ำมันอำพัน','R5 (G7–J9): สระกระจก','R6 (E10–L12): ห้องพิธีบอส Act I (Kaelen + Shadow)'], encounter:[{presetId:'skeleton',x:20,y:42},{presetId:'skeleton',x:24,y:54},{presetId:'ash_husk',x:18,y:58},{presetId:'kaelen',x:50,y:84},{presetId:'shadow',x:60,y:84}] },
-      { id:'reliquary_r4', label:'🗝️ Act I (เปิด R4!)', title:'Act I Battlemap: สุสานฯ (เปิดห้องลับ R4)', sub:'เปิดเมื่อผ่าน Investigation DC 14', img:'../assets/maps/reliquary_r4_battlemap.jpg', legend:['R4 (F5–K6): ห้องฝังศพลับเปิดออกแล้ว!','J5–J6: Sun-Touched Dagger (+1)','K5: สมุดบันทึก "ศิลาสุริยันคือกรงขัง"'], encounter:[{presetId:'kaelen',x:50,y:85},{presetId:'shadow',x:58,y:85}] },
-      { id:'iron_mine', label:'⛏️ Act II เหมือง [G]', title:'Act II Battlemap: เหมืองเหล็กเก่า [G]', sub:'ภารกิจสาย 2B • 1 ช่อง = 5 ฟุต', img:'../assets/maps/iron_mine_battlemap.jpg', legend:['M1 (B5–D7): ปากทางเข้าเหมือง','M2 (E4–J10): โถงเสาค้ำไม้ 4 ต้น (เสี่ยงถล่ม!)','M3 (F1–I3): โพรงแร่ทองเหลือง','M4 (K4–O10): รอยแยกหมอกเถ้าแหล่งกำเนิด Undead'], encounter:[{presetId:'skeleton',x:46,y:44},{presetId:'skeleton',x:52,y:66},{presetId:'ash_husk',x:74,y:48},{presetId:'ash_husk',x:78,y:66},{presetId:'shadow',x:84,y:56}] },
-      { id:'astral_vault', label:'🔭 Act III กระจก [D]', title:'Act III Battlemap: หอสังเกตการณ์ดาวตก [D]', sub:'ปริศนา Mirror-Beam 3 กระจก & ลานสู้ Brass Sentinel', img:'../assets/maps/astral_vault_battlemap.jpg', legend:['H6–I7: Sun-Beam Shaft กลางห้อง','H2–I3: North Mirror','K6–L7: East Mirror (พันเถาวัลย์หิน)','H9–I10: South Mirror (เปื้อนเขม่าเถ้า)','B5–D7: West Seal & Prism Core','F4, K4, F9, K9: เสาหินกำบัง 4 ต้น'], encounter:[{presetId:'brass_sentinel',x:34,y:52},{presetId:'shadow',x:64,y:34}] },
-      { id:'ivory_spire', label:'👑 Act IV บอส [A]', title:'Act IV Final Boss Arena: ยอดหอคอยศิลาขาว [A]', sub:'ลานสู้ Arkas & Echo of Vael\'Kor • 1 ช่อง = 5 ฟุต', img:'../assets/maps/ivory_spire_battlemap.jpg', legend:['G5–J8: แท่นศิลาสุริยันกลางลาน (AC 14, HP 60)','F4, K4, F9, K9: เสาไฟสุริยัน 4 ต้น (จุดอ่อน Radiant!)','D3, L3, D10, L10: เศษกระจกเกิด Shadow Clone','H11–I12: บันไดทางขึ้นยอดหอคอย'], encounter:[{presetId:'arkas',x:50,y:40},{presetId:'vaelkor',x:50,y:56},{presetId:'shadow',x:25,y:26},{presetId:'shadow',x:75,y:26}] }
+      { id:'reliquary', label:'⚱️ Act I (ซ่อน R4)', title:'Act I Battlemap: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)', sub:'16×12 Grid (A–P / 1–12) • 1 ช่อง = 5 ฟุต', img:'../assets/maps/reliquary_battlemap.jpg', legend:['R1 (G2–J4): โถงรับรองร้าง','R2 (B4–D7): ปีกสุสานหิน (Skeleton×2, Ash-Husk×1)','R3 (M4–O7): คลังน้ำมันอำพัน','R5 (G7–J9): สระกระจก','R6 (E10–L12): ห้องพิธีบอส Act I (Kaelen + Shadow)'], encounter:[{presetId:'skeleton',x:20,y:42},{presetId:'skeleton',x:24,y:54},{presetId:'ash_husk',x:18,y:58},{presetId:'kaelen',x:50,y:84},{presetId:'shadow',x:60,y:84}], traps:[{presetId:'trap_secret',x:27,y:46,note:'ประตูลับไป [R4] • Investigation DC 14 (พบ Sun-Touched Dagger +1)'},{presetId:'trap_fire',x:82,y:38,note:'[R3] สายเอ็นไฟคลังน้ำมัน • Perc DC 13 / ปลด SoH DC 12 (พลาด 1d6 Fire)'},{presetId:'trap_pit',x:52,y:66,note:'[R5] แผ่นหินแตกสระกระจก • Perc DC 13 / พลาด CON Save DC 11 (+1 Taint)'}] },
+      { id:'reliquary_r4', label:'🗝️ Act I (เปิด R4!)', title:'Act I Battlemap: สุสานฯ (เปิดห้องลับ R4)', sub:'เปิดเมื่อผ่าน Investigation DC 14', img:'../assets/maps/reliquary_r4_battlemap.jpg', legend:['R4 (F5–K6): ห้องฝังศพลับเปิดออกแล้ว!','J5–J6: Sun-Touched Dagger (+1)','K5: สมุดบันทึก "ศิลาสุริยันคือกรงขัง"'], encounter:[{presetId:'kaelen',x:50,y:85},{presetId:'shadow',x:58,y:85}], traps:[{presetId:'trap_fire',x:82,y:38,note:'[R3] สายเอ็นไฟคลังน้ำมัน • Perc DC 13 / ปลด SoH DC 12 (พลาด 1d6 Fire)'},{presetId:'trap_pit',x:52,y:66,note:'[R5] แผ่นหินแตกสระกระจก • Perc DC 13 / พลาด CON Save DC 11 (+1 Taint)'}] },
+      { id:'iron_mine', label:'⛏️ Act II เหมือง [G]', title:'Act II Battlemap: เหมืองเหล็กเก่า [G]', sub:'ภารกิจสาย 2B • 1 ช่อง = 5 ฟุต', img:'../assets/maps/iron_mine_battlemap.jpg', legend:['M1 (B5–D7): ปากทางเข้าเหมือง','M2 (E4–J10): โถงเสาค้ำไม้ 4 ต้น (เสี่ยงถล่ม!)','M3 (F1–I3): โพรงแร่ทองเหลือง','M4 (K4–O10): รอยแยกหมอกเถ้าแหล่งกำเนิด Undead'], encounter:[{presetId:'skeleton',x:46,y:44},{presetId:'skeleton',x:52,y:66},{presetId:'ash_husk',x:74,y:48},{presetId:'ash_husk',x:78,y:66},{presetId:'shadow',x:84,y:56}], traps:[{presetId:'trap_collapse',x:40,y:49,note:'[M2] เสาค้ำไม้ผุฝั่งซ้าย • โดนกระแทกถล่ม DEX DC 13 (2d6 Bludgeoning)'},{presetId:'trap_collapse',x:54,y:66,note:'[M2] เสาค้ำไม้ผุฝั่งขวา • โดนกระแทกถล่ม DEX DC 13 (2d6 Bludgeoning)'},{presetId:'trap_pit',x:80,y:56,note:'[M4] รอยแยกหมอกเถ้า • เข้าใกล้ไร้ตะเกียงทอย CON Save DC 10+T'}] },
+      { id:'astral_vault', label:'🔭 Act III กระจก [D]', title:'Act III Battlemap: หอสังเกตการณ์ดาวตก [D]', sub:'ปริศนา Mirror-Beam 3 กระจก & ลานสู้ Brass Sentinel', img:'../assets/maps/astral_vault_battlemap.jpg', legend:['H6–I7: Sun-Beam Shaft กลางห้อง','H2–I3: North Mirror','K6–L7: East Mirror (พันเถาวัลย์หิน)','H9–I10: South Mirror (เปื้อนเขม่าเถ้า)','B5–D7: West Seal & Prism Core','F4, K4, F9, K9: เสาหินกำบัง 4 ต้น'], encounter:[{presetId:'brass_sentinel',x:34,y:52},{presetId:'shadow',x:64,y:34}], traps:[{presetId:'trap_beam',x:51,y:52,note:'ลำแสงสะท้อนผิดมุม • ปะทุ 2d6 Radiant/Fire (DEX Save DC 14 ลดครึ่ง)'},{presetId:'trap_secret',x:22,y:52,note:'ประตูผนึก Prism Core • เปิดเมื่อสะท้อนกระจก เหนือ→ออก→ใต้→ตก'}] },
+      { id:'ivory_spire', label:'👑 Act IV บอส [A]', title:'Act IV Final Boss Arena: ยอดหอคอยศิลาขาว [A]', sub:'ลานสู้ Arkas & Echo of Vael\'Kor • 1 ช่อง = 5 ฟุต', img:'../assets/maps/ivory_spire_battlemap.jpg', legend:['G5–J8: แท่นศิลาสุริยันกลางลาน (AC 14, HP 60)','F4, K4, F9, K9: เสาไฟสุริยัน 4 ต้น (จุดอ่อน Radiant!)','D3, L3, D10, L10: เศษกระจกเกิด Shadow Clone','H11–I12: บันไดทางขึ้นยอดหอคอย'], encounter:[{presetId:'arkas',x:50,y:40},{presetId:'vaelkor',x:50,y:56},{presetId:'shadow',x:25,y:26},{presetId:'shadow',x:75,y:26}], traps:[{presetId:'trap_beam',x:25,y:26,note:'เศษกระจกมุมซ้าย • Lair Action Init 20 เรียก Shadow Clone (HP 1)'},{presetId:'trap_beam',x:75,y:26,note:'เศษกระจกมุมขวา • Lair Action Init 20 เรียก Shadow Clone (HP 1)'},{presetId:'trap_pit',x:50,y:86,note:'ขอบเหวหมอกเถ้า • โดนผลักตกเหว DEX Save DC 13 เกาะขอบ'}] }
     ];
 
     const TOKEN_PRESETS = [
@@ -533,7 +567,12 @@
       { id:'kaelen', group:'monster', boss:true, label:'บอส คาเอเลน', role:'Act I Boss • AC 12', initMod:1, maxHp:32, ac:12, ring:'#f97316', img:'../assets/tokens/kaelen.svg' },
       { id:'brass_sentinel', group:'monster', boss:true, label:'Brass Sentinel', role:'Act III Boss • AC 16', initMod:1, maxHp:75, ac:16, ring:'#facc15', img:'../assets/tokens/brass_sentinel.svg' },
       { id:'arkas', group:'monster', boss:true, label:'อาร์คัส', role:'Act IV P1 • AC 15', initMod:2, maxHp:68, ac:15, ring:'#ef4444', img:'../assets/tokens/arkas.svg' },
-      { id:'vaelkor', group:'monster', boss:true, label:"วาเอล'คอร์", role:'Final Boss • AC 15', initMod:3, maxHp:110, ac:15, ring:'#c084fc', img:'../assets/tokens/vaelkor.svg' }
+      { id:'vaelkor', group:'monster', boss:true, label:"วาเอล'คอร์", role:'Final Boss • AC 15', initMod:3, maxHp:110, ac:15, ring:'#c084fc', img:'../assets/tokens/vaelkor.svg' },
+      { id:'trap_fire', group:'trap', boss:false, label:'กับดักไฟ', role:'กับดักสายเอ็นไฟ', trapDice:'1d6', trapInfo:'สังเกต Perc DC 13 / ปลด SoH DC 12 • พลาดโดน 1d6 Fire', initMod:0, maxHp:null, ac:null, ring:'#f97316', img:'../assets/tokens/trap_fire.svg' },
+      { id:'trap_pit', group:'trap', boss:false, label:'แผ่นหินแตก/หลุม', role:'กับดักพื้นยุบ', trapDice:'1d6', trapInfo:'สังเกต Perc DC 13 • พลาด CON Save DC 11 (+1 Taint) หรือ 1d6', initMod:0, maxHp:null, ac:null, ring:'#a855f7', img:'../assets/tokens/trap_pit.svg' },
+      { id:'trap_collapse', group:'trap', boss:false, label:'เสาผุ/หินถล่ม', role:'อันตรายโครงสร้าง', trapDice:'2d6', trapInfo:'DEX Save DC 13 • พลาดโดน 2d6 Bludgeoning + พื้นที่เดินลำบาก', initMod:0, maxHp:null, ac:null, ring:'#a8a29e', img:'../assets/tokens/trap_collapse.svg' },
+      { id:'trap_beam', group:'trap', boss:false, label:'รูน/ลำแสงเวท', role:'กับดักเวทมนตร์', trapDice:'2d6', trapInfo:'DEX Save DC 14 (ลดครึ่ง) • ปะทุ 2d6 Radiant/Fire', initMod:0, maxHp:null, ac:null, ring:'#facc15', img:'../assets/tokens/trap_beam.svg' },
+      { id:'trap_secret', group:'trap', boss:false, label:'ประตูลับ/หีบ', role:'จุดค้นหาลับ', trapDice:null, trapInfo:'ค้นหา Investigation DC 14 • เปิดทางลับหรือสมบัติพิเศษ', initMod:0, maxHp:null, ac:null, ring:'#38bdf8', img:'../assets/tokens/trap_secret.svg' }
     ];
 
     const HEROES = [
@@ -569,6 +608,7 @@
       tokensByMap: {},
       fogByMap: {},
       initiative: { round: 1, index: 0, entries: [] },
+      trapAlert: null,
       clock: 0, day: 1, hour: 20, lantern: 6,
       factions: { wardens: 0, lantern: 0, mirror: 0 },
       taintPreview: 0,
@@ -659,9 +699,9 @@
       const sz = state.tokenSize || 48;
       (state.tokensByMap[state.mapId] || []).forEach(tok => {
         const p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
-        // Hide DM-hidden tokens AND monsters currently inside unrevealed fog!
+        // Hide DM-hidden tokens AND monsters/traps currently inside unrevealed fog!
         if (tok.hidden) return;
-        if (p.group === 'monster' && isCellFogged(tok.x, tok.y)) return;
+        if ((p.group === 'monster' || p.group === 'trap') && isCellFogged(tok.x, tok.y)) return;
         const el = document.createElement('div');
         el.className = 'vtt-token';
         el.style.cursor = 'default';
@@ -669,10 +709,18 @@
         el.style.top = tok.y + '%';
         const hpHtml = (p.maxHp !== null && tok.hp !== null && p.group === 'hero')
           ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':'#15803d'}">${tok.hp}</span>` : '';
-        el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${tok.hp===0?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}</div><span class="vtt-label">${p.label}</span>`;
+        const statusHtml = tok.disarmed ? '<span class="vtt-hp" style="background:#15803d">✓</span>' : (tok.triggered ? '<span class="vtt-hp" style="background:#dc2626">!</span>' : '');
+        el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${(tok.hp===0||tok.disarmed)?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}${statusHtml}</div><span class="vtt-label">${tok.disarmed ? '✅ ' : ''}${p.label}</span>`;
         layer.appendChild(el);
       });
       drawFogOnCanvas(document.getElementById('pv-fog'), state.mapId, true);
+      const pvAlert = document.getElementById('pv-trap-alert');
+      if (state.trapAlert && state.trapAlert.text) {
+        pvAlert.textContent = state.trapAlert.text;
+        pvAlert.classList.remove('hidden');
+      } else {
+        pvAlert.classList.add('hidden');
+      }
     }
 
     if (IS_PLAYER_VIEW) {
@@ -726,7 +774,7 @@
 
       window.toggleDrawer = (name) => {
         openDrawer = (openDrawer === name) ? null : name;
-        ['heroes', 'monsters', 'fog', 'init'].forEach(d => {
+        ['heroes', 'monsters', 'traps', 'fog', 'init'].forEach(d => {
           document.getElementById('drawer-' + d).classList.toggle('hidden', openDrawer !== d);
         });
         document.querySelectorAll('.drawer-btn').forEach(b => {
@@ -786,16 +834,16 @@
         document.getElementById('hero-palette').innerHTML = TOKEN_PRESETS.filter(t => t.group === 'hero').map(mk).join('');
         document.getElementById('minion-palette').innerHTML = '<span class="muted" style="font-weight:700">💀 ทั่วไป:</span>' + TOKEN_PRESETS.filter(t => t.group === 'monster' && !t.boss).map(mk).join('');
         document.getElementById('boss-palette').innerHTML = '<span class="muted" style="font-weight:700;color:#fca5a5">👑 บอส:</span>' + TOKEN_PRESETS.filter(t => t.group === 'monster' && t.boss).map(mk).join('');
-        document.querySelectorAll('#hero-palette button, #minion-palette button, #boss-palette button').forEach(b => b.onclick = () => {
+        document.getElementById('trap-palette').innerHTML = TOKEN_PRESETS.filter(t => t.group === 'trap').map(mk).join('');
+        document.querySelectorAll('#hero-palette button, #minion-palette button, #boss-palette button, #trap-palette button').forEach(b => b.onclick = () => {
           state.activeToken = b.dataset.t;
           setFogMode('off');
           save();
           renderPalette();
           renderActivePill();
           const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
-          if (p && p.group === 'monster' && document.getElementById('chk-auto-fold').checked) {
-            toggleDrawer(null);
-          }
+          if (p && p.group === 'monster' && document.getElementById('chk-auto-fold').checked) toggleDrawer(null);
+          if (p && p.group === 'trap' && document.getElementById('chk-trap-autofold').checked) toggleDrawer(null);
         });
         renderActivePill();
       }
@@ -929,6 +977,17 @@
         return [...selectedTokenIndices].filter(i => i >= 0 && i < list.length).sort((a, b) => a - b);
       }
 
+      function renderTrapAlert() {
+        const box = document.getElementById('dm-trap-alert');
+        if (state.trapAlert && state.trapAlert.text) {
+          document.getElementById('dm-trap-alert-text').textContent = state.trapAlert.text;
+          box.classList.remove('hidden');
+        } else {
+          box.classList.add('hidden');
+        }
+      }
+      document.getElementById('btn-dismiss-trap-alert').onclick = () => { state.trapAlert = null; save(); renderTrapAlert(); };
+
       function renderInspector() {
         const bar = document.getElementById('token-inspector');
         const list = state.tokensByMap[state.mapId] || [];
@@ -938,17 +997,29 @@
         const imgEl = document.getElementById('insp-img');
         const hideBtn = document.getElementById('insp-hide-toggle');
         const delBtn = document.getElementById('insp-del');
+        const trigBtn = document.getElementById('insp-trigger-trap');
+        const disarmBtn = document.getElementById('insp-disarm-trap');
+        const noteBtn = document.getElementById('insp-edit-note');
+        const hpWrap = document.getElementById('insp-hp-wrap');
 
         if (idxs.length === 1) {
           const tok = list[idxs[0]], p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
+          const isTrap = p.group === 'trap';
           imgEl.classList.remove('hidden');
           imgEl.src = p.img;
-          document.getElementById('insp-name').textContent = `${p.label} (${p.role})`;
-          document.getElementById('insp-sub').textContent = (tok.hidden ? '🙈 ซ่อนจากผู้เล่นอยู่ • ' : '') + (p.ac ? `AC ${p.ac} • Shift+คลิก เพื่อเลือกเพิ่ม • ปุ่มลูกศรขยับได้` : 'หมากอุปกรณ์');
+          document.getElementById('insp-name').textContent = `${p.label} (${p.role})` + (tok.disarmed ? ' — ✅ ปลดแล้ว' : (tok.triggered ? ' — 💥 ทำงานแล้ว' : ''));
+          document.getElementById('insp-sub').textContent = isTrap
+            ? ((tok.hidden ? '🙈 ซ่อนจากผู้เล่น • ' : '👁️ ผู้เล่นมองเห็นแล้ว • ') + (tok.note || p.trapInfo))
+            : ((tok.hidden ? '🙈 ซ่อนจากผู้เล่นอยู่ • ' : '') + (p.ac ? `AC ${p.ac} • Shift+คลิก เพื่อเลือกเพิ่ม • ปุ่มลูกศรขยับได้` : 'หมากอุปกรณ์'));
           document.getElementById('insp-hp-val').textContent = (tok.hp !== null && tok.hp !== undefined) ? `${tok.hp} / ${p.maxHp}` : '—';
           hideBtn.textContent = tok.hidden ? '👁️ เปิดเผยให้ผู้เล่นเห็น' : '🙈 ซ่อนจากผู้เล่น';
           hideBtn.classList.toggle('primary', !!tok.hidden);
           delBtn.textContent = '🗑️ ลบ';
+          trigBtn.classList.toggle('hidden', !isTrap);
+          disarmBtn.classList.toggle('hidden', !isTrap);
+          disarmBtn.textContent = tok.disarmed ? '↩️ ตั้งกับดักใหม่' : '✅ ปลดกับดักแล้ว';
+          noteBtn.classList.toggle('hidden', !isTrap);
+          hpWrap.classList.toggle('hidden', isTrap);
         } else {
           const names = idxs.map(i => (TOKEN_PRESETS.find(x => x.id === list[i].presetId) || TOKEN_PRESETS[0]).label);
           const allHidden = idxs.every(i => list[i].hidden);
@@ -959,8 +1030,48 @@
           hideBtn.textContent = allHidden ? '👁️ เปิดเผยทั้งกลุ่ม' : '🙈 ซ่อนทั้งกลุ่ม';
           hideBtn.classList.toggle('primary', allHidden);
           delBtn.textContent = `🗑️ ลบ ${idxs.length} ตัว`;
+          trigBtn.classList.add('hidden');
+          disarmBtn.classList.add('hidden');
+          noteBtn.classList.add('hidden');
+          hpWrap.classList.remove('hidden');
         }
       }
+
+      document.getElementById('insp-trigger-trap').onclick = () => {
+        const list = state.tokensByMap[state.mapId] || [], idxs = getValidSelectedIndices();
+        if (idxs.length !== 1) return;
+        const tok = list[idxs[0]], p = TOKEN_PRESETS.find(x => x.id === tok.presetId);
+        if (!p || p.group !== 'trap') return;
+        tok.hidden = false; tok.triggered = true; tok.disarmed = false;
+        let rollTxt = '';
+        if (p.trapDice) {
+          const m = p.trapDice.match(/^(\d+)d(\d+)$/);
+          if (m) {
+            const rs = Array.from({length:+m[1]}, () => Math.floor(Math.random()*+m[2]) + 1);
+            const tot = rs.reduce((a,b)=>a+b, 0);
+            rollTxt = ` • ทอยดาเมจ ${p.trapDice} = [${rs.join(', ')}] → ${tot} หน่วย!`;
+            pushLog(`💥 <strong>${p.label} ทำงาน!</strong> ${p.trapDice} → [${rs.join(', ')}] = <strong>${tot}</strong>`);
+          }
+        }
+        const desc = tok.note || p.trapInfo;
+        state.trapAlert = { text: `💥 ${p.label} ทำงาน! (${desc})${rollTxt}`, ts: Date.now() };
+        save(); renderTrapAlert(); renderTokens();
+      };
+      document.getElementById('insp-disarm-trap').onclick = () => {
+        const list = state.tokensByMap[state.mapId] || [], idxs = getValidSelectedIndices();
+        if (idxs.length !== 1) return;
+        const tok = list[idxs[0]];
+        tok.disarmed = !tok.disarmed;
+        if (tok.disarmed) { tok.hidden = false; tok.triggered = false; }
+        save(); renderTokens();
+      };
+      document.getElementById('insp-edit-note').onclick = () => {
+        const list = state.tokensByMap[state.mapId] || [], idxs = getValidSelectedIndices();
+        if (idxs.length !== 1) return;
+        const tok = list[idxs[0]], p = TOKEN_PRESETS.find(x => x.id === tok.presetId);
+        const next = prompt('แก้ไขโพย / ค่า DC / เอฟเฟกต์ของกับดักนี้:', tok.note || (p ? p.trapInfo : ''));
+        if (next !== null) { tok.note = next.trim(); save(); renderInspector(); }
+      };
 
       function adjSelHp(delta, full = false) {
         const list = state.tokensByMap[state.mapId] || [];
@@ -1008,15 +1119,17 @@
         list.forEach((tok, idx) => {
           const p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
           if (tok.hp === undefined && p.maxHp !== null) tok.hp = p.maxHp;
-          if (playerPreview && (tok.hidden || (p.group === 'monster' && isCellFogged(tok.x, tok.y)))) return;
+          if (playerPreview && (tok.hidden || ((p.group === 'monster' || p.group === 'trap') && isCellFogged(tok.x, tok.y)))) return;
           const el = document.createElement('div');
           el.className = 'vtt-token' + (selectedTokenIndices.has(idx) ? ' selected' : '') + (tok.hidden ? ' dm-hidden' : '');
           el.dataset.idx = String(idx);
           el.style.left = tok.x + '%'; el.style.top = tok.y + '%';
+          if (p.group === 'trap') el.title = tok.note || p.trapInfo || p.label;
           const hpHtml = (p.maxHp !== null && tok.hp !== null && (!playerPreview || p.group === 'hero'))
-            ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':(p.group==='hero'?'#15803d':'#dc2626')}">${tok.hp}</span>` : '';
+            ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':(p.group==='hero'?'#15803d':'#dc2626')}">${tok.hp}</span>`
+            : (tok.disarmed ? '<span class="vtt-hp" style="background:#15803d">✓</span>' : (tok.triggered ? '<span class="vtt-hp" style="background:#dc2626">!</span>' : ''));
           const eyeHtml = (tok.hidden && !playerPreview) ? '<span class="vtt-eye">🙈</span>' : '';
-          el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${tok.hp===0?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}${eyeHtml}</div><span class="vtt-label">${p.label}</span>`;
+          el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${(tok.hp===0||tok.disarmed)?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}${eyeHtml}</div><span class="vtt-label">${tok.disarmed ? '✅ ' : ''}${p.label}</span>`;
           tokenEls[idx] = el;
 
           el.addEventListener('dblclick', e => {
@@ -1089,9 +1202,11 @@
         renderInspector();
       }
 
-      function placeToken(presetId, x = 50, y = 50, hiddenFlag = false) {
+      function placeToken(presetId, x = 50, y = 50, hiddenFlag = false, customNote = '') {
         const p = TOKEN_PRESETS.find(t => t.id === presetId) || TOKEN_PRESETS[0];
-        (state.tokensByMap[state.mapId] ||= []).push({ presetId, x, y, hp: p.maxHp, hidden: hiddenFlag });
+        const entry = { presetId, x, y, hp: p.maxHp, hidden: hiddenFlag };
+        if (customNote) entry.note = customNote;
+        (state.tokensByMap[state.mapId] ||= []).push(entry);
         selectedTokenIndices = new Set([state.tokensByMap[state.mapId].length - 1]);
         save(); renderTokens();
       }
@@ -1150,7 +1265,7 @@
           // Short click without dragging
           if (state.activeToken) {
             const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
-            const hiddenFlag = p && p.group === 'monster' && document.getElementById('chk-place-hidden').checked;
+            const hiddenFlag = p && ((p.group === 'monster' && document.getElementById('chk-place-hidden').checked) || (p.group === 'trap' && document.getElementById('chk-trap-hidden').checked));
             placeToken(state.activeToken, Math.max(3, Math.min(97, (ev.clientX - rect.left) / rect.width * 100)), Math.max(3, Math.min(97, (ev.clientY - rect.top) / rect.height * 100)), hiddenFlag);
           } else if (!additive && selectedTokenIndices.size > 0) {
             selectedTokenIndices.clear();
@@ -1214,6 +1329,14 @@
         selectedTokenIndices.clear();
         toggleDrawer(null); renderTokens();
       };
+      document.getElementById('btn-spawn-traps').onclick = () => {
+        const m = MAPS.find(x => x.id === state.mapId);
+        if (!m || !m.traps || !m.traps.length) { alert('แผนที่นี้ไม่มีกับดักประจำฉาก คุณสามารถเลือกหมากกับดักวางเองได้เลยครับ'); return; }
+        const hiddenFlag = document.getElementById('chk-trap-hidden').checked;
+        m.traps.forEach(t => placeToken(t.presetId, t.x, t.y, hiddenFlag, t.note || ''));
+        selectedTokenIndices.clear();
+        toggleDrawer(null); renderTokens();
+      };
       document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); selectedTokenIndices.clear(); save(); renderTokens(); };
       document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; selectedTokenIndices.clear(); save(); renderTokens(); };
       document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ทั้ง 7 ใบใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIndices.clear(); save(); renderTokens(); };
@@ -1271,7 +1394,10 @@
         save(); renderInitiative();
       };
       document.getElementById('btn-init-pull').onclick = () => {
-        const list = (state.tokensByMap[state.mapId] || []).filter(t => t.presetId !== 'lan');
+        const list = (state.tokensByMap[state.mapId] || []).filter(t => {
+          const p = TOKEN_PRESETS.find(x => x.id === t.presetId);
+          return t.presetId !== 'lan' && (!p || p.group !== 'trap');
+        });
         if (!list.length) { alert('ยังไม่มีหมากบนแผนที่นี้ครับ กรุณาวางหมากก่อน'); return; }
         const counts = {};
         state.initiative = {
@@ -1419,7 +1545,7 @@
         localStorage.removeItem(KEY);
         state = defaultState(); selectedTokenIndices.clear(); logs.length = 0; taintEl.value = 0;
         setFogMode('off'); toggleDrawer(null);
-        save(); renderPalette(); renderMap(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
+        save(); renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
       };
 
       document.getElementById('btn-toggle-spoilers').onclick = e => {
@@ -1427,7 +1553,7 @@
         e.target.textContent = h ? '🔓 เปิดดูโพย DM (มีสปอยล์)' : '🔒 ซ่อนโพย DM';
       };
 
-      renderPalette(); renderMap(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
+      renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
     }
   </script>
 </body>
