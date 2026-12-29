@@ -114,6 +114,11 @@
       font-size: 10px; line-height: 16px; background: #1e1b4b; border: 1px solid #a855f7;
       pointer-events: none;
     }
+    .marquee-box {
+      position: absolute; border: 1.5px dashed var(--gold);
+      background: rgba(234, 179, 8, 0.16); border-radius: 4px;
+      pointer-events: none; z-index: 55;
+    }
 
     .init-item {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -202,6 +207,7 @@
           <button data-drawer="monsters" class="drawer-btn">👹 หมากมอน/บอส ▾</button>
           <button data-drawer="fog" class="drawer-btn">🌫️ หมอกบังแผนที่ <span id="fog-badge" class="muted"></span> ▾</button>
           <button data-drawer="init" class="drawer-btn">⚔️ ลำดับเทิร์น <span id="init-badge" class="muted"></span> ▾</button>
+          <button id="btn-select-mode" class="mini" title="โหมดลากคลุมเลือกหลายหมาก / เดินหมากปกติ (Esc)">🔲 ลากคลุมเลือก</button>
           <span id="active-brush-pill" class="pill accent">กำลังเลือก: —</span>
         </div>
         <div class="row">
@@ -335,6 +341,7 @@
           <button id="insp-hp-p5" class="mini">+5</button>
           <button id="insp-hp-reset" class="mini">↺ เต็ม</button>
           <button id="insp-del" class="mini danger">🗑️ ลบ</button>
+          <button id="insp-clear-sel" class="mini">✖️ ยกเลิกเลือก</button>
         </div>
       </div>
 
@@ -344,6 +351,7 @@
           <img id="map-image" src="" alt="Map" />
           <div id="token-layer" class="token-layer"></div>
           <canvas id="fog-canvas" class="fog-canvas" width="640" height="480"></canvas>
+          <div id="marquee-box" class="marquee-box hidden"></div>
         </div>
         <div class="hide-in-stream" style="display:flex;flex-direction:column;gap:10px">
           <div class="inner">
@@ -573,7 +581,7 @@
     if (!state.initiative) state.initiative = { round: 1, index: 0, entries: [] };
 
     let openDrawer = null; // All drawers collapsed by default (Anti-Spoiler!)
-    let selectedTokenIdx = null;
+    let selectedTokenIndices = new Set();
     let fogPaintMode = 'off'; // 'off' | 'reveal' | 'hide'
     let fogBrushRadius = 2.3;
     let playerPreview = false;
@@ -745,17 +753,28 @@
 
       function renderActivePill() {
         const pill = document.getElementById('active-brush-pill');
+        const selBtn = document.getElementById('btn-select-mode');
+        const isSelectMode = fogPaintMode === 'off' && !state.activeToken;
+        selBtn.classList.toggle('active-tool', isSelectMode);
         if (fogPaintMode !== 'off') {
           pill.textContent = fogPaintMode === 'reveal' ? '🔦 กำลังเปิดหมอก' : '🌑 กำลังปิดหมอก';
           return;
         }
         if (!state.activeToken) {
-          pill.textContent = 'กำลังเลือก: เดินหมากปกติ';
+          pill.textContent = 'โหมดลากคลุม / เดินหมาก';
           return;
         }
         const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
-        pill.textContent = p ? `พร้อมวาง: ${p.label}` : 'กำลังเลือก: —';
+        pill.textContent = p ? `พร้อมวาง: ${p.label} (ลาก=คลุมเลือก)` : 'กำลังเลือก: —';
       }
+
+      document.getElementById('btn-select-mode').onclick = () => {
+        state.activeToken = null;
+        setFogMode('off');
+        save();
+        renderPalette();
+        renderActivePill();
+      };
 
       function renderSizeBtns() {
         document.querySelectorAll('.sz-btn').forEach(b => b.classList.toggle('primary', Number(b.dataset.sz) === state.tokenSize));
@@ -894,7 +913,7 @@
         const sel = document.getElementById('map-selector');
         sel.innerHTML = MAPS.map(x => `<button data-m="${x.id}" class="${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
         sel.querySelectorAll('button').forEach(b => b.onclick = () => {
-          state.mapId = b.dataset.m; selectedTokenIdx = null; save(); renderMap();
+          state.mapId = b.dataset.m; selectedTokenIndices.clear(); save(); renderMap();
         });
         renderSizeBtns();
         document.getElementById('map-image').src = m.img;
@@ -905,27 +924,53 @@
         renderFogUI();
       }
 
+      function getValidSelectedIndices() {
+        const list = state.tokensByMap[state.mapId] || [];
+        return [...selectedTokenIndices].filter(i => i >= 0 && i < list.length).sort((a, b) => a - b);
+      }
+
       function renderInspector() {
         const bar = document.getElementById('token-inspector');
         const list = state.tokensByMap[state.mapId] || [];
-        if (playerPreview || selectedTokenIdx === null || !list[selectedTokenIdx]) { bar.classList.add('hidden'); return; }
-        const tok = list[selectedTokenIdx], p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
+        const idxs = getValidSelectedIndices();
+        if (playerPreview || idxs.length === 0) { bar.classList.add('hidden'); return; }
         bar.classList.remove('hidden');
-        document.getElementById('insp-img').src = p.img;
-        document.getElementById('insp-name').textContent = `${p.label} (${p.role})`;
-        document.getElementById('insp-sub').textContent = (tok.hidden ? '🙈 ซ่อนจากผู้เล่นอยู่ • ' : '') + (p.ac ? `AC ${p.ac} • ลากเพื่อย้าย • ดับเบิลคลิกเพื่อลบ` : 'หมากอุปกรณ์');
-        document.getElementById('insp-hp-val').textContent = (tok.hp !== null && tok.hp !== undefined) ? `${tok.hp} / ${p.maxHp}` : '—';
+        const imgEl = document.getElementById('insp-img');
         const hideBtn = document.getElementById('insp-hide-toggle');
-        hideBtn.textContent = tok.hidden ? '👁️ เปิดเผยให้ผู้เล่นเห็น' : '🙈 ซ่อนจากผู้เล่น';
-        hideBtn.classList.toggle('primary', !!tok.hidden);
+        const delBtn = document.getElementById('insp-del');
+
+        if (idxs.length === 1) {
+          const tok = list[idxs[0]], p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
+          imgEl.classList.remove('hidden');
+          imgEl.src = p.img;
+          document.getElementById('insp-name').textContent = `${p.label} (${p.role})`;
+          document.getElementById('insp-sub').textContent = (tok.hidden ? '🙈 ซ่อนจากผู้เล่นอยู่ • ' : '') + (p.ac ? `AC ${p.ac} • Shift+คลิก เพื่อเลือกเพิ่ม • ปุ่มลูกศรขยับได้` : 'หมากอุปกรณ์');
+          document.getElementById('insp-hp-val').textContent = (tok.hp !== null && tok.hp !== undefined) ? `${tok.hp} / ${p.maxHp}` : '—';
+          hideBtn.textContent = tok.hidden ? '👁️ เปิดเผยให้ผู้เล่นเห็น' : '🙈 ซ่อนจากผู้เล่น';
+          hideBtn.classList.toggle('primary', !!tok.hidden);
+          delBtn.textContent = '🗑️ ลบ';
+        } else {
+          const names = idxs.map(i => (TOKEN_PRESETS.find(x => x.id === list[i].presetId) || TOKEN_PRESETS[0]).label);
+          const allHidden = idxs.every(i => list[i].hidden);
+          imgEl.classList.add('hidden');
+          document.getElementById('insp-name').textContent = `✅ เลือกอยู่ ${idxs.length} หมากพร้อมกัน (ลากย้ายยกกลุ่มได้เลย!)`;
+          document.getElementById('insp-sub').textContent = names.slice(0, 6).join(', ') + (names.length > 6 ? ` และอีก ${names.length - 6} ตัว` : '') + ' • กดปุ่มลูกศรขยับพร้อมกัน / Del เพื่อลบ';
+          document.getElementById('insp-hp-val').textContent = `${idxs.length} ตัว`;
+          hideBtn.textContent = allHidden ? '👁️ เปิดเผยทั้งกลุ่ม' : '🙈 ซ่อนทั้งกลุ่ม';
+          hideBtn.classList.toggle('primary', allHidden);
+          delBtn.textContent = `🗑️ ลบ ${idxs.length} ตัว`;
+        }
       }
 
       function adjSelHp(delta, full = false) {
         const list = state.tokensByMap[state.mapId] || [];
-        if (selectedTokenIdx === null || !list[selectedTokenIdx]) return;
-        const tok = list[selectedTokenIdx], p = TOKEN_PRESETS.find(x => x.id === tok.presetId);
-        if (!p || p.maxHp === null) return;
-        tok.hp = full ? p.maxHp : Math.max(0, Math.min(p.maxHp + 30, (tok.hp ?? p.maxHp) + delta));
+        const idxs = getValidSelectedIndices();
+        if (!idxs.length) return;
+        idxs.forEach(i => {
+          const tok = list[i], p = TOKEN_PRESETS.find(x => x.id === tok.presetId);
+          if (!p || p.maxHp === null) return;
+          tok.hp = full ? p.maxHp : Math.max(0, Math.min(p.maxHp + 30, (tok.hp ?? p.maxHp) + delta));
+        });
         save(); renderTokens();
       }
       document.getElementById('insp-hp-m5').onclick = () => adjSelHp(-5);
@@ -935,14 +980,23 @@
       document.getElementById('insp-hp-reset').onclick = () => adjSelHp(0, true);
       document.getElementById('insp-hide-toggle').onclick = () => {
         const list = state.tokensByMap[state.mapId] || [];
-        if (selectedTokenIdx !== null && list[selectedTokenIdx]) {
-          list[selectedTokenIdx].hidden = !list[selectedTokenIdx].hidden;
-          save(); renderTokens();
-        }
+        const idxs = getValidSelectedIndices();
+        if (!idxs.length) return;
+        const targetHidden = !idxs.every(i => list[i].hidden);
+        idxs.forEach(i => { list[i].hidden = targetHidden; });
+        save(); renderTokens();
       };
       document.getElementById('insp-del').onclick = () => {
         const list = state.tokensByMap[state.mapId] || [];
-        if (selectedTokenIdx !== null && list[selectedTokenIdx]) { list.splice(selectedTokenIdx, 1); selectedTokenIdx = null; save(); renderTokens(); }
+        const idxs = getValidSelectedIndices().reverse();
+        if (!idxs.length) return;
+        idxs.forEach(i => list.splice(i, 1));
+        selectedTokenIndices.clear();
+        save(); renderTokens();
+      };
+      document.getElementById('insp-clear-sel').onclick = () => {
+        selectedTokenIndices.clear();
+        renderTokens();
       };
 
       function renderTokens() {
@@ -950,30 +1004,85 @@
         const list = state.tokensByMap[state.mapId] || [];
         const sz = state.tokenSize || 48;
         layer.innerHTML = '';
+        const tokenEls = {};
         list.forEach((tok, idx) => {
           const p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
           if (tok.hp === undefined && p.maxHp !== null) tok.hp = p.maxHp;
           if (playerPreview && (tok.hidden || (p.group === 'monster' && isCellFogged(tok.x, tok.y)))) return;
           const el = document.createElement('div');
-          el.className = 'vtt-token' + (selectedTokenIdx === idx ? ' selected' : '') + (tok.hidden ? ' dm-hidden' : '');
+          el.className = 'vtt-token' + (selectedTokenIndices.has(idx) ? ' selected' : '') + (tok.hidden ? ' dm-hidden' : '');
+          el.dataset.idx = String(idx);
           el.style.left = tok.x + '%'; el.style.top = tok.y + '%';
           const hpHtml = (p.maxHp !== null && tok.hp !== null && (!playerPreview || p.group === 'hero'))
             ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':(p.group==='hero'?'#15803d':'#dc2626')}">${tok.hp}</span>` : '';
           const eyeHtml = (tok.hidden && !playerPreview) ? '<span class="vtt-eye">🙈</span>' : '';
           el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${tok.hp===0?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}${eyeHtml}</div><span class="vtt-label">${p.label}</span>`;
+          tokenEls[idx] = el;
+
           el.addEventListener('dblclick', e => {
             if (playerPreview) return;
-            e.stopPropagation(); list.splice(idx, 1); selectedTokenIdx = null; save(); renderTokens();
+            e.stopPropagation(); list.splice(idx, 1); selectedTokenIndices.clear(); save(); renderTokens();
           });
+
           el.addEventListener('pointerdown', e => {
             if (playerPreview) return;
-            e.stopPropagation(); selectedTokenIdx = idx; renderInspector();
-            layer.querySelectorAll('.vtt-token').forEach((n, i) => n.classList.toggle('selected', i === idx));
+            e.stopPropagation();
+            const isMultiKey = e.shiftKey || e.ctrlKey || e.metaKey;
+            let toggledOffOnClick = false;
+            if (isMultiKey) {
+              if (selectedTokenIndices.has(idx)) {
+                toggledOffOnClick = true;
+              } else {
+                selectedTokenIndices.add(idx);
+              }
+            } else if (!selectedTokenIndices.has(idx)) {
+              selectedTokenIndices = new Set([idx]);
+            }
+
+            layer.querySelectorAll('.vtt-token').forEach(n => {
+              n.classList.toggle('selected', selectedTokenIndices.has(Number(n.dataset.idx)));
+            });
+            renderInspector();
+
             el.setPointerCapture(e.pointerId);
             const rect = document.getElementById('map-stage').getBoundingClientRect();
-            const mv = ev => { tok.x = Math.max(3, Math.min(97, (ev.clientX - rect.left) / rect.width * 100)); tok.y = Math.max(3, Math.min(97, (ev.clientY - rect.top) / rect.height * 100)); el.style.left = tok.x + '%'; el.style.top = tok.y + '%'; };
-            const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); save(); };
-            el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+            const startX = e.clientX, startY = e.clientY;
+            const moveIndices = getValidSelectedIndices();
+            const origins = moveIndices.map(i => ({ idx: i, x: list[i].x, y: list[i].y, el: tokenEls[i] }));
+            const minDx = Math.max(...origins.map(o => 3 - o.x));
+            const maxDx = Math.min(...origins.map(o => 97 - o.x));
+            const minDy = Math.max(...origins.map(o => 3 - o.y));
+            const maxDy = Math.min(...origins.map(o => 97 - o.y));
+            let moved = false;
+
+            const mv = ev => {
+              if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 3) return;
+              moved = true;
+              const rawDx = ((ev.clientX - startX) / rect.width) * 100;
+              const rawDy = ((ev.clientY - startY) / rect.height) * 100;
+              const dx = Math.max(minDx, Math.min(maxDx, rawDx));
+              const dy = Math.max(minDy, Math.min(maxDy, rawDy));
+              origins.forEach(o => {
+                list[o.idx].x = o.x + dx;
+                list[o.idx].y = o.y + dy;
+                if (o.el) { o.el.style.left = list[o.idx].x + '%'; o.el.style.top = list[o.idx].y + '%'; }
+              });
+            };
+            const up = () => {
+              el.removeEventListener('pointermove', mv);
+              el.removeEventListener('pointerup', up);
+              el.removeEventListener('pointercancel', up);
+              if (!moved && toggledOffOnClick) {
+                selectedTokenIndices.delete(idx);
+                layer.querySelectorAll('.vtt-token').forEach(n => n.classList.toggle('selected', selectedTokenIndices.has(Number(n.dataset.idx))));
+                renderInspector();
+              } else if (moved) {
+                save();
+              }
+            };
+            el.addEventListener('pointermove', mv);
+            el.addEventListener('pointerup', up);
+            el.addEventListener('pointercancel', up);
           });
           layer.appendChild(el);
         });
@@ -983,31 +1092,131 @@
       function placeToken(presetId, x = 50, y = 50, hiddenFlag = false) {
         const p = TOKEN_PRESETS.find(t => t.id === presetId) || TOKEN_PRESETS[0];
         (state.tokensByMap[state.mapId] ||= []).push({ presetId, x, y, hp: p.maxHp, hidden: hiddenFlag });
-        selectedTokenIdx = state.tokensByMap[state.mapId].length - 1;
+        selectedTokenIndices = new Set([state.tokensByMap[state.mapId].length - 1]);
         save(); renderTokens();
       }
-      document.getElementById('map-stage').addEventListener('click', e => {
+
+      // Marquee Box-Drag Selection + Short-Click Place Token
+      const mapStageEl = document.getElementById('map-stage');
+      const marqueeEl = document.getElementById('marquee-box');
+      mapStageEl.addEventListener('pointerdown', e => {
         if (playerPreview || fogPaintMode !== 'off' || e.target.closest('.vtt-token')) return;
-        if (!state.activeToken) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
-        const hiddenFlag = p && p.group === 'monster' && document.getElementById('chk-place-hidden').checked;
-        placeToken(state.activeToken, Math.max(3, Math.min(97, (e.clientX - r.left) / r.width * 100)), Math.max(3, Math.min(97, (e.clientY - r.top) / r.height * 100)), hiddenFlag);
+        const rect = mapStageEl.getBoundingClientRect();
+        const startX = e.clientX, startY = e.clientY;
+        const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+        const baseSelection = additive ? new Set(selectedTokenIndices) : new Set();
+        let isDraggingBox = false;
+        mapStageEl.setPointerCapture(e.pointerId);
+
+        const getBoxPct = (ev) => {
+          const x1 = Math.max(0, Math.min(100, ((Math.min(startX, ev.clientX) - rect.left) / rect.width) * 100));
+          const x2 = Math.max(0, Math.min(100, ((Math.max(startX, ev.clientX) - rect.left) / rect.width) * 100));
+          const y1 = Math.max(0, Math.min(100, ((Math.min(startY, ev.clientY) - rect.top) / rect.height) * 100));
+          const y2 = Math.max(0, Math.min(100, ((Math.max(startY, ev.clientY) - rect.top) / rect.height) * 100));
+          return { x1, x2, y1, y2 };
+        };
+
+        const onMove = ev => {
+          if (!isDraggingBox && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+          isDraggingBox = true;
+          const b = getBoxPct(ev);
+          marqueeEl.classList.remove('hidden');
+          marqueeEl.style.left = b.x1 + '%';
+          marqueeEl.style.top = b.y1 + '%';
+          marqueeEl.style.width = (b.x2 - b.x1) + '%';
+          marqueeEl.style.height = (b.y2 - b.y1) + '%';
+
+          const nextSel = new Set(baseSelection);
+          const list = state.tokensByMap[state.mapId] || [];
+          list.forEach((tok, idx) => {
+            if (tok.x >= b.x1 && tok.x <= b.x2 && tok.y >= b.y1 && tok.y <= b.y2) nextSel.add(idx);
+          });
+          selectedTokenIndices = nextSel;
+          document.querySelectorAll('#token-layer .vtt-token').forEach(n => {
+            n.classList.toggle('selected', selectedTokenIndices.has(Number(n.dataset.idx)));
+          });
+        };
+
+        const onUp = ev => {
+          mapStageEl.removeEventListener('pointermove', onMove);
+          mapStageEl.removeEventListener('pointerup', onUp);
+          mapStageEl.removeEventListener('pointercancel', onUp);
+          marqueeEl.classList.add('hidden');
+
+          if (isDraggingBox) {
+            renderTokens();
+            return;
+          }
+          // Short click without dragging
+          if (state.activeToken) {
+            const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
+            const hiddenFlag = p && p.group === 'monster' && document.getElementById('chk-place-hidden').checked;
+            placeToken(state.activeToken, Math.max(3, Math.min(97, (ev.clientX - rect.left) / rect.width * 100)), Math.max(3, Math.min(97, (ev.clientY - rect.top) / rect.height * 100)), hiddenFlag);
+          } else if (!additive && selectedTokenIndices.size > 0) {
+            selectedTokenIndices.clear();
+            renderTokens();
+          }
+        };
+        mapStageEl.addEventListener('pointermove', onMove);
+        mapStageEl.addEventListener('pointerup', onUp);
+        mapStageEl.addEventListener('pointercancel', onUp);
+      });
+
+      // Keyboard Shortcuts for Multi-Selected Tokens (Esc / Delete / Arrow Nudge)
+      document.addEventListener('keydown', e => {
+        if (playerPreview || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if (e.key === 'Escape') {
+          selectedTokenIndices.clear();
+          state.activeToken = null;
+          setFogMode('off');
+          save(); renderPalette(); renderTokens();
+          return;
+        }
+        const idxs = getValidSelectedIndices();
+        if (!idxs.length) return;
+        const list = state.tokensByMap[state.mapId] || [];
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          idxs.reverse().forEach(i => list.splice(i, 1));
+          selectedTokenIndices.clear();
+          save(); renderTokens();
+          return;
+        }
+        const step = e.shiftKey ? 3 : 1;
+        let dx = 0, dy = 0;
+        if (e.key === 'ArrowLeft') dx = -step;
+        else if (e.key === 'ArrowRight') dx = step;
+        else if (e.key === 'ArrowUp') dy = -step;
+        else if (e.key === 'ArrowDown') dy = step;
+        else return;
+        e.preventDefault();
+        const minDx = Math.max(...idxs.map(i => 3 - list[i].x));
+        const maxDx = Math.min(...idxs.map(i => 97 - list[i].x));
+        const minDy = Math.max(...idxs.map(i => 3 - list[i].y));
+        const maxDy = Math.min(...idxs.map(i => 97 - list[i].y));
+        const cdx = Math.max(minDx, Math.min(maxDx, dx));
+        const cdy = Math.max(minDy, Math.min(maxDy, dy));
+        idxs.forEach(i => { list[i].x += cdx; list[i].y += cdy; });
+        save(); renderTokens();
       });
 
       document.getElementById('btn-spawn-party').onclick = () => {
+        const before = (state.tokensByMap[state.mapId] || []).length;
         [{id:'ser',x:46,y:20},{id:'vex',x:54,y:20},{id:'ela',x:46,y:28},{id:'ore',x:54,y:28},{id:'lan',x:50,y:24}].forEach(s => placeToken(s.id, s.x, s.y, false));
-        toggleDrawer(null);
+        const after = (state.tokensByMap[state.mapId] || []).length;
+        selectedTokenIndices = new Set(Array.from({length: after - before}, (_, k) => before + k));
+        toggleDrawer(null); renderTokens();
       };
       document.getElementById('btn-spawn-encounter').onclick = () => {
         const m = MAPS.find(x => x.id === state.mapId);
         const hiddenFlag = document.getElementById('chk-place-hidden').checked;
         if (m && m.encounter) m.encounter.forEach(e => placeToken(e.presetId, e.x, e.y, hiddenFlag));
-        toggleDrawer(null);
+        selectedTokenIndices.clear();
+        toggleDrawer(null); renderTokens();
       };
-      document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); selectedTokenIdx = null; save(); renderTokens(); };
-      document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; selectedTokenIdx = null; save(); renderTokens(); };
-      document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ทั้ง 7 ใบใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIdx = null; save(); renderTokens(); };
+      document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); selectedTokenIndices.clear(); save(); renderTokens(); };
+      document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; selectedTokenIndices.clear(); save(); renderTokens(); };
+      document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ทั้ง 7 ใบใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIndices.clear(); save(); renderTokens(); };
 
       // Initiative Tracker
       function renderInitiative() {
@@ -1208,7 +1417,7 @@
       document.getElementById('btn-reset-all').onclick = () => {
         if (!confirm('รีเซ็ตสถานะทั้งหมด (หมากทุกแมพ, หมอกบังแผนที่, ลำดับเทิร์น, Eclipse Clock, เวลา/ตะเกียง, 3 ขั้วอำนาจ, HP/Taint ผู้เล่น และประวัติทอยเต๋า) กลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
         localStorage.removeItem(KEY);
-        state = defaultState(); selectedTokenIdx = null; logs.length = 0; taintEl.value = 0;
+        state = defaultState(); selectedTokenIndices.clear(); logs.length = 0; taintEl.value = 0;
         setFogMode('off'); toggleDrawer(null);
         save(); renderPalette(); renderMap(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
       };
