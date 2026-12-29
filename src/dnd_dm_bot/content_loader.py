@@ -17,6 +17,7 @@ class GameContent:
     npcs: dict[str, Any]
     items_and_monsters: dict[str, Any]
     maps: dict[str, Any] = field(default_factory=dict)
+    contingencies: dict[str, Any] = field(default_factory=dict)
 
     @property
     def campaign_title(self) -> str:
@@ -113,6 +114,12 @@ class GameContent:
                 f"# ไอเทมและมอนสเตอร์ (Items & Monsters)\n```yaml\n{im_yaml.strip()}\n```"
             )
 
+        if self.contingencies:
+            cont_yaml = yaml.safe_dump(self.contingencies, allow_unicode=True, sort_keys=False)
+            sections.append(
+                f"# กฎ Fail-Forward ทางเลือกสำรอง และ DM Emergency Playbook\n```yaml\n{cont_yaml.strip()}\n```"
+            )
+
         return "\n\n".join(sections)
 
 
@@ -141,4 +148,5 @@ def load_game_content(content_dir: str | Path) -> GameContent:
         npcs=_read_yaml_safe(root / "npcs.yaml"),
         items_and_monsters=_read_yaml_safe(root / "items_and_monsters.yaml"),
         maps=_read_yaml_safe(root / "maps.yaml"),
+        contingencies=_read_yaml_safe(root / "dm_contingencies.yaml"),
     )

@@ -20,6 +20,8 @@ def test_load_aethel_varn_content_directory() -> None:
     assert len(content.session_0_hooks) == 4
     assert len(content.items_and_monsters.get("monsters", [])) >= 5
     assert len(content.faction_names) == 3
+    assert "act_1_wick_end" in (content.contingencies.get("act_contingencies") or {})
+    assert "soft_tpk_acts_1_to_3" in (content.contingencies.get("emergency_playbook") or {})
 
     for key in ("regional", "mirrorgate", "reliquary"):
         m = content.get_map(key)
@@ -34,3 +36,5 @@ def test_load_aethel_varn_content_directory() -> None:
     assert "ผู้เฒ่ามาลิน" in prompt
     assert "Lesser Shadow" in prompt
     assert "Echo of Vael'Kor" in prompt
+    assert "Fail-Forward" in prompt
+    assert "soft_tpk_acts_1_to_3" in prompt
