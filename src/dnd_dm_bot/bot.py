@@ -2004,13 +2004,17 @@ class DnDDMBot(discord.Client):
                     f"• ❤️ HP: `{old_hp}` → **`{new_hp}/{updated.effective_max_hp}`**"
                 )
 
-        @self.tree.command(name="map", description="แสดงแผนที่ภาพ (พร้อมคำอธิบายภาษาไทย) ของโลก เมืองหลัก หรือ Battlemap ดันเจี้ยน")
+        @self.tree.command(name="map", description="แสดงแผนที่ภาพครบทั้ง 7 ใบ (ภูมิภาค, เมืองหลวง และ Battlemap กริดพิกัด Act I-IV)")
         @app_commands.describe(name="เลือกแผนที่ที่ต้องการดู")
         @app_commands.choices(
             name=[
-                app_commands.Choice(name="หุบเขาอาเอเธลวาร์น (Regional Map)", value="regional"),
-                app_commands.Choice(name="นครากระจกเงา (Mirrorgate City)", value="mirrorgate"),
-                app_commands.Choice(name="สุสานใต้โบสถ์แสงจาง (Act I Tactical Battlemap)", value="reliquary"),
+                app_commands.Choice(name="🗺️ หุบเขาอาเอเธลวาร์น (Regional Map)", value="regional"),
+                app_commands.Choice(name="🏰 นครากระจกเงา (Mirrorgate City)", value="mirrorgate"),
+                app_commands.Choice(name="⚱️ Act I: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)", value="reliquary"),
+                app_commands.Choice(name="🗝️ Act I: สุสานใต้โบสถ์แสงจาง (เปิดห้องลับ R4!)", value="reliquary_r4"),
+                app_commands.Choice(name="⛏️ Act II: เหมืองเหล็กเก่า [G] (Battlemap)", value="iron_mine"),
+                app_commands.Choice(name="🔭 Act III: หอสังเกตการณ์ดาวตก [D] (ปริศนากระจก)", value="astral_vault"),
+                app_commands.Choice(name="👑 Act IV: ยอดหอคอยศิลาขาว [A] (ลานบอสใหญ่)", value="ivory_spire"),
             ]
         )
         async def map_cmd(interaction: discord.Interaction, name: str = "regional") -> None:

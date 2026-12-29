@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สุริยันดับใต้หุบผาคริสตัล — Interactive Campaign Hub & VTT</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --card-inner: #12151e;
+      --border: #2a3142;
+      --text: #eef1f7;
+      --muted: #98a2b8;
+      --gold: #eab308;
+      --gold-soft: rgba(234, 179, 8, 0.16);
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .inner { background: var(--card-inner); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { justify-content: space-between; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .pill { padding: 4px 10px; border-radius: 999px; background: var(--card-inner); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+    button {
+      cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card-inner); color: var(--text); padding: 7px 12px;
+      font-size: 13px; font-weight: 600; transition: opacity .15s, border-color .15s;
+    }
+    button:hover { border-color: var(--gold); }
+    button.primary { background: var(--gold); color: #111; border-color: var(--gold); }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    .map-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+    @media (max-width: 860px) { .map-layout { grid-template-columns: 1fr; } }
+    .map-stage { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); user-select: none; touch-action: none; }
+    .map-stage img { width: 100%; height: auto; display: block; pointer-events: none; }
+    .token-layer { position: absolute; inset: 0; }
+    .token-chip {
+      position: absolute; transform: translate(-50%, -50%);
+      padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff;
+      border: 1.5px solid rgba(255,255,255,.85); box-shadow: 0 3px 8px rgba(0,0,0,.6);
+      cursor: grab; white-space: nowrap; touch-action: none;
+    }
+    .token-chip:active { cursor: grabbing; z-index: 50; }
+    .clock-bars { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 10px 0; }
+    .clock-cell { height: 22px; border-radius: 5px; border: 1px solid var(--border); background: var(--card-inner); }
+    .clock-cell.on { background: var(--gold); border-color: var(--gold); }
+    .stat-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; font-size: 12px; }
+    ul { margin: 6px 0 0; padding-left: 18px; }
+    li { margin-bottom: 4px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card row between">
+      <div>
+        <div style="font-size:18px;font-weight:800">🐉 สุริยันดับใต้หุบผาคริสตัล — The Shattered Sun of Aethel-Varn</div>
+        <div class="muted">Web Companion & Interactive Battlemap Board (7 แผนที่) • ใช้งานร่วมกับบอท Discord ได้ทันที</div>
+      </div>
+      <div class="row">
+        <span id="hdr-time" class="pill">วันที่ 1 • 20:00 น.</span>
+        <span id="hdr-clock" class="pill">Eclipse 0/10</span>
+        <span id="hdr-lantern" class="pill">ตะเกียง 6 ชม.</span>
+      </div>
+    </header>
+
+    <nav class="row">
+      <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่ & วางหมาก (7 ใบ)</button>
+      <button data-tab="trackers" class="tab-btn">🌑 ตัวคุมระบบ & ทอยเต๋า</button>
+      <button data-tab="heroes" class="tab-btn">🛡️ ตัวละครเริ่มต้น 7 สาย</button>
+      <button data-tab="dm" class="tab-btn">🔒 ฉากบัง DM (Spoiler)</button>
+    </nav>
+
+    <section id="tab-maps" class="tab-panel card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="row" id="map-selector"></div>
+      <div class="row between" style="border-top:1px solid var(--border);padding-top:10px">
+        <div class="row" id="token-palette"></div>
+        <div class="row">
+          <button id="btn-undo-token">↩️ ย้อนหมาก</button>
+          <button id="btn-clear-tokens">🧹 ล้างหมากหน้านี้</button>
+        </div>
+      </div>
+      <div class="map-layout">
+        <div id="map-stage" class="map-stage">
+          <img id="map-image" src="" alt="Map" />
+          <div id="token-layer" class="token-layer"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="inner">
+            <div id="map-title" style="font-weight:700"></div>
+            <div id="map-sub" class="muted" style="margin-bottom:8px"></div>
+            <ul id="map-legend"></ul>
+          </div>
+          <div class="inner muted">
+            <strong style="color:var(--text)">💡 วิธีใช้:</strong> เลือกหมากด้านบนแล้วคลิกบนแผนที่เพื่อวาง • ลากเพื่อเดินช่องกริด 5 ฟุต • ดับเบิลคลิกหมากเพื่อลบ (เซฟอัตโนมัติในเบราว์เซอร์)
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-trackers" class="tab-panel hidden grid-2">
+      <div class="card">
+        <div class="row between"><strong>🌑 นาฬิกาจันทรคราส (Eclipse Clock)</strong><strong id="clock-val">0 / 10</strong></div>
+        <div id="clock-bars" class="clock-bars"></div>
+        <div class="row" style="margin-bottom:10px">
+          <button id="clock-dec" style="flex:1">-1 คืนแสงศิลา</button>
+          <button id="clock-inc" class="primary" style="flex:1">+1 ความมืดคืบคลาน</button>
+        </div>
+        <div id="clock-stage" class="inner" style="font-size:13px"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="row between"><strong>🏮 ตะเกียงอำพัน & เวลาในหุบเขา</strong><span id="time-phase" class="pill"></span></div>
+        <div class="grid-2" style="gap:8px">
+          <div class="inner"><div class="muted">วัน / เวลา</div><div id="time-display" style="font-size:16px;font-weight:700"></div></div>
+          <div class="inner"><div class="muted">แสงตะเกียงคงเหลือ</div><div id="lantern-display" style="font-size:16px;font-weight:700"></div></div>
+        </div>
+        <div class="row">
+          <button onclick="stepTime(1,true)">+1 ชม. (หมอก)</button>
+          <button onclick="stepTime(2,true)">+2 ชม. (หมอก)</button>
+          <button onclick="stepTime(8,false)">+8 ชม. (Sanctuary)</button>
+          <button onclick="refillLantern()" class="primary">🛢️ เติมน้ำมัน (+6 ชม.)</button>
+        </div>
+        <div id="lantern-warn" class="hidden" style="color:var(--gold);font-size:12px;font-weight:600"></div>
+      </div>
+
+      <div class="card">
+        <strong style="display:block;margin-bottom:8px">⚖️ ความสัมพันธ์ 3 ขั้วอำนาจ (-3 ถึง +3)</strong>
+        <div id="factions-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <strong>🌫️ Ash-Taint & 🎲 ทอยเต๋า + เหตุการณ์หมอก</strong>
+        <div class="inner">
+          <div class="row between"><span>Ash-Taint (T = <strong id="taint-num">0</strong>)</span><strong id="taint-dc">CON Save DC 10</strong></div>
+          <input id="taint-slider" type="range" min="0" max="5" value="0" style="width:100%;accent-color:var(--gold)" />
+          <div id="taint-detail" class="muted"></div>
+        </div>
+        <div class="row">
+          <button onclick="quickRoll('1d20')">1d20</button>
+          <button onclick="quickRoll('2d20kh1')">Adv</button>
+          <button onclick="quickRoll('2d20kl1')">Dis</button>
+          <button onclick="quickRoll('1d8')">1d8</button>
+          <button onclick="quickRoll('2d6+3')">2d6+3</button>
+          <button onclick="quickRoll('2d4+2')">ฮีล 2d4+2</button>
+          <button onclick="rollMistEncounter()" class="primary">🌫️ สุ่มหมอก 1d8</button>
+        </div>
+        <div id="roll-log" class="inner" style="min-height:76px;font-size:13px"><span class="muted">กดปุ่มด้านบนเพื่อทอยเต๋า...</span></div>
+      </div>
+    </section>
+
+    <section id="tab-heroes" class="tab-panel hidden grid-3"></section>
+
+    <section id="tab-dm" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:12px">
+      <div class="card row between">
+        <div>
+          <strong>🔒 ฉากบัง DM (DM-Only Secrets, Room Key & Fail-Forward)</strong>
+          <div class="muted">ซ่อนสปอยล์ไว้โดยอัตโนมัติ เผื่อแชร์หน้าจอให้ผู้เล่นดูแผนที่</div>
+        </div>
+        <button id="btn-toggle-spoilers" class="primary">🔓 เปิดดูโพย DM (มีสปอยล์)</button>
+      </div>
+      <div id="dm-secret-content" class="hidden grid-2">
+        <div class="card">
+          <strong>🗝️ ความจริงเบื้องหลังทั้ง 3 ข้อ</strong>
+          <ul>
+            <li><strong>ภาคีผู้เฝ้าสุริยัน:</strong> แอบ "สูบแสง" จากหมู่บ้านชายขอบมารวมที่เมืองหลวง</li>
+            <li><strong>ศิลาสุริยัน:</strong> คือ "กรงขังผลึก" ผนึกเทพแห่งนิทราและเงา <strong>วาเอล'คอร์ (Vael'Kor)</strong></li>
+            <li><strong>กลุ่มผู้กระซิบในกระจก:</strong> ต้องการปล่อยเพื่อทำพันธสัญญาใหม่เพราะกรงกำลังเน่าเปื่อย</li>
+          </ul>
+          <strong style="display:block;margin-top:10px">🪞 เฉลย Mirror-Beam Puzzle (Act III)</strong>
+          <ul>
+            <li><strong>กระจกเหนือ (H3):</strong> หมุนส่งแสงไปตะวันออก</li>
+            <li><strong>กระจกตะวันออก (L6):</strong> ตัด/เผาเถาวัลย์หิน (STR DC 12) แล้วหมุนลงใต้</li>
+            <li><strong>กระจกใต้ (H9):</strong> เช็ดเขม่าเถ้า แล้วหมุนไปตะวันตก → เปิดแท่น Prism Core!</li>
+          </ul>
+        </div>
+        <div class="card">
+          <strong>⚱️ โพยสุสานใต้โบสถ์แสงจาง [R1–R6]</strong>
+          <ul>
+            <li><strong>[R1] Foyer:</strong> รอยบูต+น้ำมันแยกซ้ายขวา</li>
+            <li><strong>[R2] Tomb Wing:</strong> Skeleton ×2 + Ash-Husk ×1 | ประตูลับ R4 (Investigation DC 14)</li>
+            <li><strong>[R3] Oil Store:</strong> น้ำมัน 4 ขวด + จดหมายตราภาคีฯ | กับดักไฟ (Perc DC 13, 1d6 Fire)</li>
+            <li><strong>[R4] Secret Crypt:</strong> Sun-Touched Dagger (+1) + บันทึก "ศิลาสุริยันคือกรงขัง"</li>
+            <li><strong>[R5] Mirror Pool:</strong> แผ่นหินแตก (DC 13 -> CON Save DC 11 +1 Taint) + ส่องกระจก 3 บาน</li>
+            <li><strong>[R6] Boss Sanctum:</strong> Kaelen (HP 32) + Lesser Shadow (HP 12) | เจรจา Persuasion DC 14</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MAPS = [
+      { id:'regional', label:'🗺️ ภูมิภาค Aethel-Varn', title:'แผนที่ภูมิภาค: หุบเขาอาเอเธลวาร์น', sub:'Pointcrawl Regional Map • 1 ขีด ≈ 1 วันเดินเท้า', img:'../assets/maps/regional_map.jpg', legend:['[A] Ivory Spire — หอคอยศิลาขาว (Act IV)','[B] Mirrorgate — เมืองหลวง Sanctuary (Act II)','[C] Wick-End — หมู่บ้านด่านโคมดับ (จุดเริ่ม Act I)','[D] Astral Vault — หอสังเกตการณ์ดาวตก (Act III)','[E] Ash Lake — ทะเลสาบเถ้า (สมุนไพรลด Taint)','[F] Ash-Cleft Wilds — ป่าหุบผาเพลิง','[G] Iron-Mine Ruins — เหมืองเหล็กเก่า (สาย 2B)','[H] Sunken Reliquary — สุสานใต้โบสถ์แสงจาง (Act I)'] },
+      { id:'mirrorgate', label:'🏰 เมือง Mirrorgate', title:'เมืองหลวง: นครากระจกเงา', sub:'เมืองกำแพงหิน 3 ชั้น ศูนย์กลางการเมือง 3 ขั้วอำนาจ', img:'../assets/maps/mirrorgate_map.jpg', legend:['[1] Sun Temple','[2] Purification Well (ล้าง Ash-Taint)','[3] Lantern Guild Hall (โคริน)','[4] The Glass Archive (หอสมุดกระจก)','[5] Central Plaza','[6] Forge & Oil Works','[7] Warm Cinder Tavern','[8] Whisper Alley (ตรอกลับ Mirror-Bound)'] },
+      { id:'reliquary', label:'⚱️ Act I (ซ่อน R4)', title:'Act I Battlemap: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)', sub:'16×12 Grid (A–P / 1–12) • 1 ช่อง = 5 ฟุต', img:'../assets/maps/reliquary_battlemap.jpg', legend:['R1 (G2–J4): โถงรับรองร้าง','R2 (B4–D7): ปีกสุสานหิน','R3 (M4–O7): คลังน้ำมันอำพัน','R5 (G7–J9): สระกระจก','R6 (E10–L12): ห้องพิธีบอส Act I'] },
+      { id:'reliquary_r4', label:'🗝️ Act I (เปิด R4!)', title:'Act I Battlemap: สุสานฯ (เปิดห้องลับ R4)', sub:'เปิดเมื่อผ่าน Investigation DC 14', img:'../assets/maps/reliquary_r4_battlemap.jpg', legend:['R4 (F5–K6): ห้องฝังศพลับเปิดออกแล้ว!','J5–J6: Sun-Touched Dagger (+1)','K5: สมุดบันทึก "ศิลาสุริยันคือกรงขัง"'] },
+      { id:'iron_mine', label:'⛏️ Act II เหมือง [G]', title:'Act II Battlemap: เหมืองเหล็กเก่า [G]', sub:'ภารกิจสาย 2B • 1 ช่อง = 5 ฟุต', img:'../assets/maps/iron_mine_battlemap.jpg', legend:['M1 (B5–D7): ปากทางเข้าเหมือง','M2 (E4–J10): โถงเสาค้ำไม้ 4 ต้น (เสี่ยงถล่ม!)','M3 (F1–I3): โพรงแร่ทองเหลือง','M4 (K4–O10): รอยแยกหมอกเถ้าแหล่งกำเนิด Undead'] },
+      { id:'astral_vault', label:'🔭 Act III กระจก [D]', title:'Act III Battlemap: หอสังเกตการณ์ดาวตก [D]', sub:'ปริศนา Mirror-Beam 3 กระจก & ลานสู้ Brass Sentinel', img:'../assets/maps/astral_vault_battlemap.jpg', legend:['H6–I7: Sun-Beam Shaft กลางห้อง','H2–I3: North Mirror','K6–L7: East Mirror (พันเถาวัลย์หิน)','H9–I10: South Mirror (เปื้อนเขม่าเถ้า)','B5–D7: West Seal & Prism Core','F4, K4, F9, K9: เสาหินกำบัง 4 ต้น'] },
+      { id:'ivory_spire', label:'👑 Act IV บอส [A]', title:'Act IV Final Boss Arena: ยอดหอคอยศิลาขาว [A]', sub:'ลานสู้ Arkas & Echo of Vael\'Kor • 1 ช่อง = 5 ฟุต', img:'../assets/maps/ivory_spire_battlemap.jpg', legend:['G5–J8: แท่นศิลาสุริยันกลางลาน (AC 14, HP 60)','F4, K4, F9, K9: เสาไฟสุริยัน 4 ต้น (จุดอ่อน Radiant!)','D3, L3, D10, L10: เศษกระจกเกิด Shadow Clone','H11–I12: บันไดทางขึ้นยอดหอคอย'] }
+    ];
+    const TOKEN_PRESETS = [
+      { id:'ser', label:'🛡️ เซราฟิน', bg:'#b45309' }, { id:'vex', label:'🗡️ เว็กซ์', bg:'#4338ca' },
+      { id:'ela', label:'🔮 เอลาร่า', bg:'#7e22ce' }, { id:'ore', label:'☀️ โอเรน', bg:'#ca8a04' },
+      { id:'tho', label:'🏹 ธอร์น', bg:'#15803d' }, { id:'var', label:'🪓 วาร์กัส', bg:'#b91c1c' },
+      { id:'cor', label:'🎵 โครา', bg:'#be185d' }, { id:'bos', label:'👹 บอส/ศัตรู', bg:'#374151' },
+      { id:'sha', label:'👤 เงา', bg:'#581c87' }, { id:'lan', label:'🏮 ตะเกียง', bg:'#d97706' }
+    ];
+    const HEROES = [
+      { name:'เซราฟิน (Seraphine)', sub:'Human Paladin • แทงก์สายแสง', hp:12, ac:16, init:'+0', spd:'30 ft.', pp:11, spell:'Lv.2 (CHA)', stats:'STR 16 DEX 10 CON 14 INT 8 WIS 12 CHA 14', skills:'Athletics +5, Intimidation +4, Religion +1, Insight +3', lvls:'Lv.2 Divine Smite, +1 AC | Lv.3 Oath of Dawn | Lv.5 Extra Attack', hook:'อดีตศิษย์ภาคีฯ รู้จักกัปตันเวสเปรา' },
+      { name:'เว็กซ์ (Vex)', sub:'Tiefling Rogue • ลอบเร้น/กับดัก', hp:9, ac:14, init:'+3', spd:'30 ft.', pp:12, spell:'—', stats:'STR 8 DEX 16 CON 12 INT 14 WIS 10 CHA 14', skills:'Stealth +5, Sleight of Hand +5, Perception +2, Deception +4, Investigation +4', lvls:'Lv.2 Cunning Action | Lv.3 Shadow-Scout (+2d6) | Lv.5 Uncanny Dodge', hook:'คนส่งน้ำมันสหภาพโคมไฟ ติดหนี้โคริน' },
+      { name:'เอลาร่า (Elara)', sub:'High Elf Wizard • จอมเวท/ปริศนา', hp:7, ac:12, init:'+2', spd:'30 ft.', pp:11, spell:'DC 13 | +5', stats:'STR 8 DEX 14 CON 12 INT 16 WIS 13 CHA 10', skills:'Arcana +5, History +5, Investigation +5, Insight +3', lvls:'Lv.2 Evocation | Lv.3 Misty Step, Web | Lv.5 Fireball, Daylight', hook:'ผู้เห็นฝันกระจกแตก มุ่งสืบหอสมุด [4]' },
+      { name:'บราเดอร์ โอเรน (Oren)', sub:'Hill Dwarf Cleric • ฮีล/ปราบ Undead', hp:11, ac:16, init:'+0', spd:'25 ft.', pp:15, spell:'DC 13 | +5', stats:'STR 12 DEX 10 CON 15 INT 8 WIS 16 CHA 13', skills:'Medicine +5, Religion +1, Persuasion +3, Perception +5', lvls:'Lv.2 Radiance of the Dawn | Lv.3 Spiritual Weapon | Lv.5 Daylight, Revivify', hook:'หมอแสงด่านโคมดับ ศิษย์ผู้เฒ่ามาลิน' },
+      { name:'ธอร์น (Thorn)', sub:'Wood Elf Ranger • ยิงไกล/นำทางหมอก', hp:11, ac:14, init:'+3', spd:'35 ft.', pp:14, spell:'Lv.2 (WIS)', stats:'STR 10 DEX 16 CON 13 INT 12 WIS 15 CHA 8', skills:'Survival +4, Nature +3, Perception +4, Stealth +5', lvls:'Lv.2 Archery (+2) | Lv.3 Gloom Stalker (+WIS Init) | Lv.5 Pass without Trace', hook:'พรานป่าหุบผาเพลิง รอดจากทะเลสาบเถ้า' },
+      { name:'วาร์กัส (Vargus)', sub:'Half-Orc Barbarian • สายบู๊/ต้าน Taint', hp:15, ac:14, init:'+1', spd:'30 ft.', pp:13, spell:'—', stats:'STR 16 DEX 13 CON 16 INT 8 WIS 12 CHA 10', skills:'Athletics +5, Intimidation +2, Survival +3, Perception +3', lvls:'Lv.2 Reckless, Danger Sense | Lv.3 Bear Totem | Lv.5 Extra Attack, 40 ft.', hook:'อดีตคนงานเหมืองเหล็กเก่า [G]' },
+      { name:'โครา (Cora)', sub:'Half-Elf Bard • เจรจา 3 ฝ่าย/บัฟ', hp:9, ac:13, init:'+2', spd:'30 ft.', pp:10, spell:'DC 13 | +5', stats:'STR 8 DEX 14 CON 12 INT 12 WIS 10 CHA 16', skills:'Persuasion +5, Performance +5, Deception +5, Insight +2, Arcana +3', lvls:'Lv.2 Jack of All Trades | Lv.3 College of Lore | Lv.5 Inspiration d8, Hypnotic Pattern', hook:'นักเล่านิทานโรงเตี๊ยมขี้เถ้าอุ่น [7]' }
+    ];
+    const MIST_TABLE = ['เสียงร้องเรียกจากความมืด (WIS Save DC 12)','เสียงร้องเรียกจากความมืด (WIS Save DC 12)','ฝูงผู้หิวแสง: ลดเวลาตะเกียง 2 ชม.','เศษเงาพเนจร: Lesser Shadow/Shadow 1-2 ตัว','พ่อค้าโคมไฟพเนจร: ขายน้ำมัน 10 GP','เสาหินที่ยังอุ่น: Short Rest เต็มไม่เสียน้ำมัน','รอยเท้าของตัวเอง: ได้โพชั่นฮีล 1 ขวด','หยาดแสงตกค้าง: ลด Ash-Taint 1 ระดับ'];
+    const TAINT_TIERS = [['บริสุทธิ์','ปกติ'],['เสียงกระซิบ','✨ Adv. Arcana/Religion | ☠️ Disadv. Perception >30ft'],['โลหิตสีเทา','✨ +1d4 Necrotic | ☠️ Max HP ลดเท่าเลเวล'],['ตากระจก','✨ มองเห็นใน Magical Darkness | ☠️ ฮีลแสงลด 50%'],['เงาแยกส่วน','✨ HP 0 กลับมา 1 HP (1/วัน) | ☠️ Disadv. Persuasion'],['กลวงเปล่า','☠️ เสียสติ กลายเป็น NPC ของ DM!']];
+    const FACTIONS_META = [{key:'wardens',name:'ภาคีผู้เฝ้าสุริยัน',ally:'คลังแสง & บ่อชำระล้างฟรี',enemy:'โดนมือสังหารล่า'},{key:'lantern',name:'สหภาพโคมไฟ',ally:'ของครึ่งราคา + รถม้าลับ',enemy:'ร้านค้าคว่ำบาตร'},{key:'mirror',name:'กลุ่มผู้กระซิบในกระจก',ally:'คัมภีร์ & ทางลับหอคอย',enemy:'โดนสาป/ขัดขวาง'}];
+
+    const KEY = 'aethel_varn_web_v1';
+    const state = Object.assign({ mapId:'regional', activeToken:'ser', tokensByMap:{}, clock:0, day:1, hour:20, lantern:6, factions:{wardens:0,lantern:0,mirror:0} }, JSON.parse(localStorage.getItem(KEY) || '{}'));
+    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('primary', b === btn));
+    }));
+
+    function renderMap() {
+      const m = MAPS.find(x => x.id === state.mapId) || MAPS[0];
+      const sel = document.getElementById('map-selector');
+      sel.innerHTML = MAPS.map(x => `<button data-m="${x.id}" class="${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
+      sel.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { state.mapId = b.dataset.m; save(); renderMap(); }));
+      document.getElementById('map-image').src = m.img;
+      document.getElementById('map-title').textContent = m.title;
+      document.getElementById('map-sub').textContent = m.sub;
+      document.getElementById('map-legend').innerHTML = m.legend.map(l => `<li>${l}</li>`).join('');
+      renderTokens();
+    }
+    function renderPalette() {
+      const box = document.getElementById('token-palette');
+      box.innerHTML = TOKEN_PRESETS.map(t => `<button data-t="${t.id}" style="background:${t.bg};color:#fff;border-color:${state.activeToken===t.id?'#fff':'transparent'};opacity:${state.activeToken===t.id?1:0.75}">${t.label}</button>`).join('');
+      box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { state.activeToken = b.dataset.t; save(); renderPalette(); }));
+    }
+    function renderTokens() {
+      const layer = document.getElementById('token-layer');
+      const list = state.tokensByMap[state.mapId] || [];
+      layer.innerHTML = '';
+      list.forEach((tok, idx) => {
+        const p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
+        const el = document.createElement('div');
+        el.className = 'token-chip'; el.style.left = tok.x + '%'; el.style.top = tok.y + '%'; el.style.background = p.bg; el.textContent = p.label;
+        el.addEventListener('dblclick', e => { e.stopPropagation(); list.splice(idx, 1); save(); renderTokens(); });
+        el.addEventListener('pointerdown', e => {
+          e.stopPropagation(); el.setPointerCapture(e.pointerId);
+          const rect = document.getElementById('map-stage').getBoundingClientRect();
+          const mv = ev => { tok.x = Math.max(2, Math.min(98, (ev.clientX-rect.left)/rect.width*100)); tok.y = Math.max(2, Math.min(98, (ev.clientY-rect.top)/rect.height*100)); el.style.left = tok.x+'%'; el.style.top = tok.y+'%'; };
+          const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); save(); };
+          el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+        });
+        layer.appendChild(el);
+      });
+    }
+    document.getElementById('map-stage').addEventListener('click', e => {
+      if (e.target.closest('.token-chip')) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      (state.tokensByMap[state.mapId] ||= []).push({ presetId: state.activeToken, x: (e.clientX-r.left)/r.width*100, y: (e.clientY-r.top)/r.height*100 });
+      save(); renderTokens();
+    });
+    document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); save(); renderTokens(); };
+    document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; save(); renderTokens(); };
+
+    const phaseOf = h => h>=6&&h<=9?'🌅 รุ่งสางหมอกจาง':h>=10&&h<=14?'☀️ ช่วงแดดสั้นแห่งหุบเขา':h>=15&&h<=17?'🌇 ยามสนธยา':'🌑 รัตติกาล';
+    function renderTrackers() {
+      const hh = String(state.hour).padStart(2,'0');
+      document.getElementById('hdr-time').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
+      document.getElementById('hdr-clock').textContent = `Eclipse ${state.clock}/10`;
+      document.getElementById('hdr-lantern').textContent = `ตะเกียง ${state.lantern} ชม.`;
+      document.getElementById('clock-val').textContent = `${state.clock} / 10`;
+      document.getElementById('clock-bars').innerHTML = Array.from({length:10},(_,i)=>`<div class="clock-cell ${i<state.clock?'on':''}"></div>`).join('');
+      document.getElementById('clock-stage').innerHTML = state.clock>=9?'<strong>9–10 มหาสุริยคราส!</strong> Final Siege ทันที':state.clock>=6?'<strong>6–8 รัตติกาลอำมหิต:</strong> ห้าม Long Rest นอก Sanctuary; ฮีลในที่มืดลดครึ่ง':state.clock>=3?'<strong>3–5 อัสดงคืบคลาน:</strong> Darkvision ลดครึ่ง; Undead +1 Attack':'<strong>0–2 รุ่งสางสลัว:</strong> ปกติ ตะเกียง 1 ขวด = 6 ชม.';
+      document.getElementById('time-phase').textContent = phaseOf(state.hour);
+      document.getElementById('time-display').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
+      document.getElementById('lantern-display').textContent = `${state.lantern} ชั่วโมง`;
+      const w = document.getElementById('lantern-warn');
+      w.classList.toggle('hidden', state.lantern > 0);
+      if (state.lantern === 0) w.textContent = '⚠️ ตะเกียงดับแล้ว! หากอยู่ในหมอกทุกคนต้องทอย CON Save (DC 10+T) ทุก 1 ชม.';
+      document.getElementById('factions-list').innerHTML = FACTIONS_META.map(f => {
+        const v = state.factions[f.key]||0;
+        return `<div class="inner"><div class="row between"><strong>${f.name}</strong><div class="row"><button onclick="adjFaction('${f.key}',-1)">-</button><strong>${v>0?'+'+v:v}</strong><button onclick="adjFaction('${f.key}',1)">+</button></div></div><div class="muted">${v>=2?'✅ '+f.ally:v<=-2?'⚠️ '+f.enemy:'เป็นกลาง'}</div></div>`;
+      }).join('');
+    }
+    document.getElementById('clock-dec').onclick = () => { state.clock = Math.max(0, state.clock-1); save(); renderTrackers(); };
+    document.getElementById('clock-inc').onclick = () => { state.clock = Math.min(10, state.clock+1); save(); renderTrackers(); };
+    window.stepTime = (h, m) => { const t = state.hour+h; state.day += Math.floor(t/24); state.hour = t%24; if(m) state.lantern = Math.max(0, state.lantern-h); save(); renderTrackers(); };
+    window.refillLantern = () => { state.lantern = Math.min(48, state.lantern+6); save(); renderTrackers(); };
+    window.adjFaction = (k, d) => { state.factions[k] = Math.max(-3, Math.min(3, (state.factions[k]||0)+d)); save(); renderTrackers(); };
+
+    const updateTaint = () => {
+      const t = Number(document.getElementById('taint-slider').value);
+      document.getElementById('taint-num').textContent = t;
+      document.getElementById('taint-dc').textContent = `CON Save DC ${10+t}`;
+      document.getElementById('taint-detail').innerHTML = `<strong>${TAINT_TIERS[t][0]}:</strong> ${TAINT_TIERS[t][1]}`;
+    };
+    document.getElementById('taint-slider').oninput = updateTaint;
+
+    const logs = [];
+    const pushLog = h => { logs.unshift(h); if(logs.length>5) logs.pop(); document.getElementById('roll-log').innerHTML = logs.join('<br>'); };
+    window.quickRoll = expr => {
+      const r = n => Math.floor(Math.random()*n)+1;
+      if (expr==='2d20kh1'){ const a=r(20),b=r(20); pushLog(`🎲 Adv → [${a}, ${b}] = <strong>${Math.max(a,b)}</strong>`); return; }
+      if (expr==='2d20kl1'){ const a=r(20),b=r(20); pushLog(`🎲 Dis → [${a}, ${b}] = <strong>${Math.min(a,b)}</strong>`); return; }
+      const m = expr.match(/^(\d+)d(\d+)([+-]\d+)?$/); if(!m) return;
+      const rs = Array.from({length:+m[1]},()=>r(+m[2])), mod = m[3]?+m[3]:0, tot = rs.reduce((a,b)=>a+b,0)+mod;
+      pushLog(`🎲 ${expr} → [${rs.join(', ')}]${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''} = <strong>${tot}</strong>`);
+    };
+    window.rollMistEncounter = () => { const v = Math.floor(Math.random()*8)+1; pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`); };
+
+    document.getElementById('tab-heroes').innerHTML = HEROES.map(h => `
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div><strong>${h.name}</strong><div class="muted">${h.sub}</div></div>
+        <div class="stat-mini">
+          <div class="inner">❤️ HP ${h.hp}</div><div class="inner">🛡️ AC ${h.ac}</div><div class="inner">⚡ ${h.init}</div>
+          <div class="inner">🏃 ${h.spd}</div><div class="inner">👁️ PP ${h.pp}</div><div class="inner">🔮 ${h.spell}</div>
+        </div>
+        <div class="inner" style="font-family:monospace;font-size:11px">${h.stats}</div>
+        <div><strong>🎯 ทักษะ:</strong> ${h.skills}</div>
+        <div><strong>🆙 Lv.2–5:</strong> ${h.lvls}</div>
+        <div class="muted">📝 ${h.hook}</div>
+      </div>`).join('');
+
+    document.getElementById('btn-toggle-spoilers').onclick = e => {
+      const h = document.getElementById('dm-secret-content').classList.toggle('hidden');
+      e.target.textContent = h ? '🔓 เปิดดูโพย DM (มีสปอยล์)' : '🔒 ซ่อนโพย DM';
+    };
+
+    renderPalette(); renderMap(); renderTrackers(); updateTaint();
+  </script>
+</body>
+</html>

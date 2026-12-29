@@ -1,5 +1,5 @@
 # ==========================================================
-# แผนที่ภาพ + แผนที่ ASCII สำรอง สำหรับแสดงใน Discord ด้วยคำสั่ง /map
+# แผนที่ภาพครบทั้ง 7 ใบ (Acts I-IV) + พิกัดกริดสำหรับ AI DM และ /map
 # ==========================================================
 
 maps:
@@ -13,32 +13,11 @@ maps:
       **[D] Astral Vault** — หอสังเกตการณ์ดาวตก (โบราณสถาน Act III, เก็บ Prism Core)
       **[E] Ash Lake** — ทะเลสาบเถ้า (ไอพิษและจุดลับพบสมุนไพรลด Ash-Taint)
       **[F] Ash-Cleft Wilds** — ผืนป่าหุบผาเพลิง (หมอกเถ้าเข้มข้น ต้องจุดตะเกียงอำพัน)
-      **[G] Iron-Mine Ruins** — เหมืองเหล็กเก่า (เควสต์เสริม Act II)
+      **[G] Iron-Mine Ruins** — เหมืองเหล็กเก่า (เควสต์สาย 2B Act II)
       **[H] Sunken Reliquary** — สุสานใต้โบสถ์แสงจาง (ดันเจี้ยน Act I, เดินจาก [C] 2 ชม.)
     ascii: |
-      +--------------------------------------------------------------------+
-      |                  VALLEY OF AETHEL-VARN (REGIONAL)                  |
-      |                                                                    |
-      |   N                                                   Scale:       |
-      |   ^       ^^^^^^  [A] Ivory Spire  ^^^^^^          1 dash ~ 4 hrs  |
-      | W + E      ^^^^   (High Final Arc)  ^^^^           (Foot Travel)   |
-      |   v                 |          \                                   |
-      |                     |           \=== [D] Astral Vault              |
-      |        ~~~~~~~      |                (Act III Dungeon)             |
-      |       ~~[E]~~~      |                    /                         |
-      |      ~~~~~~~~~  [B] Mirrorgate      ****/****                      |
-      |      (Ash Lake)  (Capital Hub)      *  [F]  *  <-- Ash-Cleft Wilds |
-      |                   /       \          *******                       |
-      |                  /         \            /                          |
-      |         [G] Iron-           \          /                           |
-      |          Mine (Q)            \        /                            |
-      |                               \      /                             |
-      |                            [C] Wick-End                            |
-      |                              (Start)                               |
-      |                                 |                                  |
-      |                          [H] Sunken Reliquary                      |
-      |                             (Act I Dungeon)                        |
-      +--------------------------------------------------------------------+
+      [A] Ivory Spire -- [B] Mirrorgate -- [F] Ash-Cleft Wilds -- [D] Astral Vault
+      [E] Ash Lake -- [B] -- [G] Iron-Mine Ruins / [C] Wick-End -- [H] Sunken Reliquary
 
   mirrorgate:
     title: "🏰 แผนที่เมืองหลัก: นครากระจกเงา (Mirrorgate City Hub)"
@@ -48,71 +27,90 @@ maps:
       **ชั้นกลาง (Middle Tier):** **[3] Lantern Guild Hall** หอสหภาพโคมไฟ | **[4] The Glass Archive** หอสมุดกระจก | **[5] Central Plaza** ลานสุริยันจำลอง
       **วงนอก (Outer Ring):** **[6] Forge & Oil Works** โรงหลอม/สกัดน้ำมัน | **[7] Warm Cinder Tavern** โรงเตี๊ยมขี้เถ้าอุ่น | **[8] Whisper Alley** ตรอกเสียงกระซิบ (ลับ)
     ascii: |
-      +--------------------------------------------------------------------+
-      |                     MIRRORGATE (CAPITAL HUB)                       |
-      |                        [North: To Spire]                           |
-      |                      +--------==--------+                          |
-      |                      |   (UPPER TIER)   |                          |
-      |                      |  [1] Sun Temple  |                          |
-      |                      |  [2] Clean Well  |                          |
-      |                      +--------==--------+                          |
-      |                 +-------------==-------------+                     |
-      |                 |       (MIDDLE TIER)        |                     |
-      |                 | [3] Guild Hall  [4] Library|                     |
-      |                 |         [5] Plaza          |                     |
-      |                 +-------------==-------------+                     |
-      |           +-------------------==-------------------+               |
-      |           |               (OUTER RING)             |               |
-      |    West ==| [6] Forge & Oil     [7] Ash-Tavern     |== East Gate   |
-      |  To Mine  |       [8] Whisper Alley (Hidden)       |  To Ash Wilds |
-      |           +-------------------==-------------------+               |
-      |                       [South Gate: To Wick-End]                    |
-      +--------------------------------------------------------------------+
+      Upper Tier: [1] Sun Temple, [2] Purification Well
+      Middle Tier: [3] Guild Hall, [4] Glass Archive, [5] Central Plaza
+      Outer Ring: [6] Forge & Oil, [7] Warm Cinder Tavern, [8] Whisper Alley
 
   reliquary:
-    title: "⚱️ แผนที่ต่อสู้ Act I: สุสานใต้โบสถ์แสงจาง (The Sunken Reliquary — 1 ช่อง = 5 ฟุต)"
+    title: "⚱️ Act I Battlemap: สุสานใต้โบสถ์แสงจาง (1 ช่อง = 5 ฟุต • ซ่อนห้องลับ)"
     image: "assets/maps/reliquary_battlemap.jpg"
     grid_coordinates: |
-      ตารางพิกัด Battlemap สุสานใต้โบสถ์แสงจาง (คอลัมน์ A-P, แถว 1-12, 1 ช่อง = 5 ฟุต):
-      - บันไดทางลง: H1-I1
-      - [R1] Foyer Hall: G2-J4 (รอยเท้าแยกซ้ายไป D4 และขวาไป M4)
-      - [R2] Tomb Wing: B4-D7 (โลงหิน 4 โลงที่ B4-C4, B6-C6; ประตูลับผนังตะวันออกที่ D5-D6)
-      - [R3] Oil Store: M4-O7 (ลังน้ำมันและกับดักสายเอ็นที่ M4-O4)
-      - [R4] Secret Crypt (ซ่อนในหินทึบ F5-K6 — เปิดได้จาก D5-D6 ด้วย Investigation DC 14)
-      - [R5] Mirror Pool: G7-J9 (สระกระจกกลาง H7-I8, กระจก 3 บานที่ G7, H6/I6, J7; ประตูบอสที่ H9-I9)
-      - [R6] Boss Sanctum: E10-L12 (แท่นบูชาแกนศิลาที่ H11-I11 บนรอยแยกเงา; เสาหินกำบัง 4 ต้นที่ F10, K10, F12, K12)
+      พิกัด Battlemap สุสานใต้โบสถ์แสงจาง (A-P, 1-12, 1 ช่อง = 5 ฟุต):
+      - บันไดทางลง: H1-I1 | [R1] Foyer Hall: G2-J4 (รอยเท้าแยกซ้ายไป D4 และขวาไป M4)
+      - [R2] Tomb Wing: B4-D7 (โลงหิน 4 โลง B4-C4, B6-C6; ประตูลับผนังตะวันออก D5-D6 Investigation DC 14)
+      - [R3] Oil Store: M4-O7 (ลังน้ำมัน 4 ขวดและกับดักสายเอ็น M4-O4 Perception DC 13)
+      - [R4] Secret Crypt (ซ่อนในหินทึบ F5-K6 — สลับเปิดด้วย /map reliquary_r4 เมื่อผู้เล่นเจอ)
+      - [R5] Mirror Pool: G7-J9 (สระกระจกกลาง H7-I8, กระจก 3 บาน G7/H6/J7; ประตูบอส H9-I9)
+      - [R6] Boss Sanctum: E10-L12 (แท่นแกนศิลา H11-I11 บนรอยแยกเงา; เสาหินกำบัง 4 ต้น F10, K10, F12, K12)
     legend: |
-      **พิกัดตาราง:** คอลัมน์ `A–P` | แถว `1–12` (แจ้งตำแหน่งให้ DM ได้ เช่น "เดินไปช่อง C6")
+      **พิกัดตาราง:** คอลัมน์ `A–P` | แถว `1–12` (1 ช่อง = 5 ฟุต)
       **[R1] Foyer Hall** — โถงรับรองร้าง | **[R2] Tomb Wing** — ปีกสุสานหิน
       **[R3] Oil Store** — คลังเก็บน้ำมันตะเกียง | **[R5] Mirror Pool** — สระกระจก
-      **[R6] Boss Sanctum** — ห้องประกอบพิธี *(หมายเหตุ: ห้องลับถูกซ่อนไว้บนแผนที่ผู้เล่น)*
+      **[R6] Boss Sanctum** — ห้องประกอบพิธี *(ห้องลับถูกซ่อนไว้ในแผนที่นี้)*
     ascii: |
-      +--------------------------------------------------------------------+
-      |                THE SUNKEN RELIQUARY (ACT I DUNGEON)                |
-      |                                                                    |
-      |                          [Entrance Stairs]                         |
-      |                                 |                                  |
-      |                          +------+------+                           |
-      |                          |    [R1]     |                           |
-      |                          |  Foyer Hall |                           |
-      |                          +--+-------+--+                           |
-      |                             |       |                              |
-      |         +-------------------+       +-------------------+          |
-      |         |                                               |          |
-      |   +-----+-----+                                   +-----+-----+    |
-      |   |   [R2]    |                                   |   [R3]    |    |
-      |   | Tomb Wing |            (???)                  | Oil Store |    |
-      |   +-----+-----+                                   +-----+-----+    |
-      |         |                                               |          |
-      |         +-------------------+       +-------------------+          |
-      |                             |       |                              |
-      |                          +--+-------+--+                           |
-      |                          |    [R5]     |                           |
-      |                          | Mirror Pool |                           |
-      |                          +------+------+                           |
-      |                                 |                                  |
-      |                          +------+------+                           |
-      |                          |    [R6]     |                           |
-      |                          | Boss Sanctum|                           |
-      |                          +-------------+                           |
-      +--------------------------------------------------------------------+
+      [R1 Foyer] -> [R2 Tomb Wing] / [R3 Oil Store] -> [R5 Mirror Pool] -> [R6 Boss Sanctum]
+
+  reliquary_r4:
+    title: "🗝️ Act I Battlemap (เปิดห้องลับ!): สุสานใต้โบสถ์แสงจาง [R4 Secret Crypt]"
+    image: "assets/maps/reliquary_r4_battlemap.jpg"
+    grid_coordinates: |
+      เวอร์ชันเปิดห้องลับ [R4] Secret Crypt (F5-K6):
+      - พบโครงกระดูกอัศวินเก่าถือ Sun-Touched Dagger (+1 Dagger เรืองแสง 10 ฟุตเมื่อเจอ Undead) ที่ J5-J6
+      - สมุดบันทึกบนแท่นหินที่ K5 ระบุความลับว่า 'ศิลาสุริยันคือกรงขัง'
+    legend: |
+      **พิกัดตาราง:** คอลัมน์ `A–P` | แถว `1–12` (1 ช่อง = 5 ฟุต)
+      **🔓 [R4] Secret Crypt (`F5–K6`):** ห้องฝังศพลับถูกเปิดออกแล้ว! พบโครงกระดูกอัศวิน, **Sun-Touched Dagger**, และบันทึกโบราณ
+    ascii: |
+      [R2 Tomb Wing] ===> [R4 Secret Crypt (REVEALED)] <=== [R3 Oil Store]
+
+  iron_mine:
+    title: "⛏️ Act II Battlemap (สาย 2B): เหมืองเหล็กเก่า [G] (1 ช่อง = 5 ฟุต)"
+    image: "assets/maps/iron_mine_battlemap.jpg"
+    grid_coordinates: |
+      พิกัด Battlemap เหมืองเหล็กเก่า [G] (A-P, 1-12, 1 ช่อง = 5 ฟุต):
+      - [M1] Mine Entrance: A5-D8 (ซุ้มไม้ทางเข้าและรางรถแร่มุ่งหน้าตะวันออก)
+      - [M2] Timber Pillar Hall: E4-J10 (โถงหลัก รางรถแร่แยก 3 ทาง, รถแร่พลิกคว่ำใช้กำบังที่ F5/I9, เสาค้ำไม้ 4 ต้นที่ F6/H6/F8/H8 เสี่ยงถล่ม!)
+      - [M3] Ore Vein Alcove: F1-I3 (โพรงแร่ทองเหลืองเสริมอาวุธ +1 ชั่วคราวต่อ Construct/Undead และลังตะเกียง)
+      - [M4] Shadow Rift Cavern: K4-O10 (รอยแยกหมอกเถ้าสีม่วงดำแนวตั้งที่ M4-M10 — แหล่งกำเนิด Undead ที่ต้องปิดผนึก)
+    legend: |
+      **พิกัดตาราง:** คอลัมน์ `A–P` | แถว `1–12` (1 ช่อง = 5 ฟุต)
+      **[M1] Mine Entrance** (`B5–D7`) | **[M2] Timber Pillar Hall** (`E4–J10`, ระวังเสาค้ำไม้ถล่ม!)
+      **[M3] Ore Vein Alcove** (`F1–I3`, แร่ทองเหลือง) | **[M4] Shadow Rift Cavern** (`K4–O10`, รอยแยก Undead)
+    ascii: |
+      [M1 Entrance] -- [M2 Timber Hall] -- [M4 Shadow Rift] (North: [M3 Ore Vein])
+
+  astral_vault:
+    title: "🔭 Act III Battlemap: หอสังเกตการณ์ดาวตก [D] — ปริศนา Mirror-Beam (1 ช่อง = 5 ฟุต)"
+    image: "assets/maps/astral_vault_battlemap.jpg"
+    grid_coordinates: |
+      พิกัด Battlemap หอสังเกตการณ์ดาวตก [D] (A-P, 1-12, 1 ช่อง = 5 ฟุต):
+      - ทางเข้าทิศใต้: H11-I12 | แกนลำแสงกลางห้อง (Sun-Beam Shaft): H6-I7
+      - กระจกทิศเหนือ (North Mirror): H2-I3 (หมุนให้ส่งแสงไปตะวันออก)
+      - กระจกทิศตะวันออก (East Mirror): K6-L7 (ถูกเถาวัลย์หินพัน — STR DC 12 หรือใช้ไฟเผา แล้วหมุนลงใต้)
+      - กระจกทิศใต้ (South Mirror): H9-I10 (เปื้อนเขม่าเถ้า — เช็ด/ล้าง แล้วหมุนไปตะวันตก)
+      - ประตูผนึกตะวันตก & แท่น Prism Core (West Seal & Prism Vault): B5-D7
+      - เสาหินทองเหลืองกำบัง 4 ต้นสำหรับสู้ The Brass Sentinel: F4, K4, F9, K9
+    legend: |
+      **พิกัดตาราง:** คอลัมน์ `A–P` | แถว `1–12` (1 ช่อง = 5 ฟุต)
+      **☀️ Sun-Beam Shaft** (`H6–I7`) | **🪞 North / East (เถาวัลย์) / South (เขม่า) Mirrors**
+      **🔒 West Seal & Prism Core** (`B5–D7`) | เสาหินกำบัง `F4, K4, F9, K9` (ลานสู้ *The Brass Sentinel*)
+    ascii: |
+      [North Mirror] -> [East Mirror] -> [South Mirror] -> [West Seal & Prism Core] (Center: Sun-Beam)
+
+  ivory_spire:
+    title: "👑 Act IV Final Boss Arena: ยอดหอคอยศิลาขาว [A] (1 ช่อง = 5 ฟุต)"
+    image: "assets/maps/ivory_spire_battlemap.jpg"
+    grid_coordinates: |
+      พิกัด Battlemap ยอดหอคอยศิลาขาว [A] (A-P, 1-12, 1 ช่อง = 5 ฟุต):
+      - บันไดทางขึ้น (Spire Stairs): H11-I12 | ขอบเหวหมอกเถ้า: นอกวงหินอ่อน (A-C, N-P)
+      - แท่นศิลาสุริยันกลางลาน (Hearth-Sun Shard Altar — AC 14, HP 60): G5-J8 บนรอยแยกเงา
+      - เสาไฟสุริยัน 4 ต้น (Sun Pillars — ทำให้ Echo of Vael'Kor แพ้ทาง Radiant ตราบที่ไฟติดอยู่):
+        Sun Pillar 1 (F3-F4), Sun Pillar 2 (K3-K4), Sun Pillar 3 (F8-F9), Sun Pillar 4 (K8-K9)
+      - กลุ่มเศษกระจกเงา 4 มุม (จุดเกิด Shadow Clone HP 1 ทุก Lair Action): D3-E3, L3-M3, D9-E10, L9-M10
+    legend: |
+      **พิกัดตาราง:** คอลัมน์ `A–P` | แถว `1–12` (1 ช่อง = 5 ฟุต)
+      **💎 Hearth-Sun Shard Altar** (`G5–J8`) — แท่นผนึกกลางลาน (AC 14, HP 60)
+      **🔥 Sun Pillars 1–4** (`F4, K4, F9, K9`) — จุดไฟเพื่อเปิดจุดอ่อน Radiant ของ *Echo of Vael'Kor*!
+      **🪞 เศษกระจก 4 มุม** — จุดเกิด *Shadow Clone* ใน Lair Action | **Spire Stairs** (`H11–I12`)
+    ascii: |
+      [Sun Pillar 1] [Sun Pillar 2] -- Center: [Hearth-Sun Shard Altar] -- [Sun Pillar 3] [Sun Pillar 4]

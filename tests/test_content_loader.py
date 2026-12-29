@@ -23,7 +23,7 @@ def test_load_aethel_varn_content_directory() -> None:
     assert "act_1_wick_end" in (content.contingencies.get("act_contingencies") or {})
     assert "soft_tpk_acts_1_to_3" in (content.contingencies.get("emergency_playbook") or {})
 
-    for key in ("regional", "mirrorgate", "reliquary"):
+    for key in ("regional", "mirrorgate", "reliquary", "reliquary_r4", "iron_mine", "astral_vault", "ivory_spire"):
         m = content.get_map(key)
         assert m is not None
         assert m["ascii"].strip()
