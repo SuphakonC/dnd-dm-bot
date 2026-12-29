@@ -82,6 +82,7 @@ $env:PYTHONPATH="src"
 | `/party` | ดูสมาชิกปาร์ตี้, วัน/เวลา, Eclipse Clock, แสงตะเกียง และความสัมพันธ์ 3 ฝ่าย |
 | `/map` | แสดงแผนที่ภาพความละเอียดสูง (`regional`, `mirrorgate`, `reliquary` Battlemap กริดพิกัด) |
 | `/dm_setup_server` | `[Admin]` สร้าง Role `DM`/`Player`, หมวด `Dungeon and Dragon`, ห้องทั้ง 5 ห้อง พร้อมโพสต์ปฐมบท+แผนที่ใน `#rules-and-lore` และโพยลับใน `#dm-screen` อัตโนมัติ |
+| `/dm_cleanup_server` | `[Admin]` ลบห้องทั้งหมดใต้หมวด `Dungeon and Dragon` พร้อมล้างเซฟ SQLite ในคำสั่งเดียว (มีปุ่มยืนยันกันพลาด) |
 | `/dm_campaign_room` | `[DM/Admin]` สร้างห้องแคมเปญใหม่ (`create`), เก็บเข้ากรุอ่านอย่างเดียว (`archive`), หรือลบห้องพร้อมล้างเซฟ (`delete`) |
 | `/dm_role` | `[DM/Admin]` แจกหรือถอด Role `Player` / `DM` ให้เพื่อนในเซิร์ฟเวอร์ |
 | `/dm_lore` | `[DM/Admin]` เปิดโพยลับหลังฉากบัง DM (ความลับ, NPC, ห้อง R1-R6, Stat บอส, Fail-Forward — เห็นคนเดียว) |

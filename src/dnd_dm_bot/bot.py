@@ -296,6 +296,7 @@ def build_help_embed() -> discord.Embed:
         name="🎭 คำสั่งคุมเกมสำหรับ Human DM (Admin หรือ Role `DM`)",
         value=(
             "• `/dm_setup_server` — สร้าง Role `DM`/`Player`, ห้อง 5 ห้อง และปักหมุดกติกา/โพยลับอัตโนมัติ!\n"
+            "• `/dm_cleanup_server` — ล้างห้องทั้งหมดใต้หมวด D&D (พร้อมล้างเซฟ) ในคำสั่งเดียว!\n"
             "• `/dm_campaign_room` — สร้างห้องแคมเปญใหม่ / Archive ห้องเก่า / ลบห้องพร้อมล้างเซฟ\n"
             "• `/dm_role` — แจกหรือถอด Role `Player` / `DM` ให้เพื่อนในเซิร์ฟเวอร์\n"
             "• `/dm_lore` — เปิดโพยความลับ DM-only, NPC, ห้อง R1-R6, Stat บอส, Fail-Forward (เห็นคนเดียว)\n"
@@ -1029,6 +1030,117 @@ class DnDDMBot(discord.Client):
                 inline=False,
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
+
+        @self.tree.command(name="dm_cleanup_server", description="[Admin] ลบห้องทั้งหมดใต้หมวด Dungeon and Dragon พร้อมล้างเซฟ SQLite ในคำสั่งเดียว")
+        @app_commands.describe(
+            category_name="ชื่อหมวดหมู่ที่ต้องการเคลียร์ห้อง (ค่าเริ่มต้น: Dungeon and Dragon)",
+            delete_category="True = ลบตัวหมวดหมู่ทิ้งด้วย | False = เก็บหมวดหมู่ว่างๆ ไว้ (ค่าเริ่มต้น)",
+            delete_roles="True = ลบ Role DM และ Player ออกด้วย | False = เก็บ Role ไว้ (ค่าเริ่มต้น)",
+        )
+        async def dm_cleanup_server(
+            interaction: discord.Interaction,
+            category_name: str = "Dungeon and Dragon",
+            delete_category: bool = False,
+            delete_roles: bool = False,
+        ) -> None:
+            guild = interaction.guild
+            if guild is None or not isinstance(interaction.user, discord.Member):
+                await interaction.response.send_message("คำสั่งนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ Discord เท่านั้นครับ", ephemeral=True)
+                return
+            if not (interaction.user.guild_permissions.administrator or interaction.user.guild_permissions.manage_guild):
+                await interaction.response.send_message(
+                    "🔒 คำสั่ง `/dm_cleanup_server` จำกัดเฉพาะ **Server Admin** หรือผู้ที่มีสิทธิ์ **Manage Server** เท่านั้นครับ",
+                    ephemeral=True,
+                )
+                return
+
+            me = guild.me
+            if not me.guild_permissions.manage_channels:
+                await interaction.response.send_message("⚠️ บอทยังขาดสิทธิ์ `Manage Channels` ครับ", ephemeral=True)
+                return
+            if delete_roles and not me.guild_permissions.manage_roles:
+                await interaction.response.send_message("⚠️ บอทยังขาดสิทธิ์ `Manage Roles` ครับ", ephemeral=True)
+                return
+
+            category = next(
+                (c for c in guild.categories if c.name.strip().lower() == category_name.strip().lower()),
+                None,
+            )
+            if category is None and not delete_roles:
+                await interaction.response.send_message(
+                    f"ℹ️ ไม่พบหมวดหมู่ `{category_name}` ในเซิร์ฟเวอร์นี้ครับ", ephemeral=True
+                )
+                return
+
+            channels_to_delete = list(category.channels) if category else []
+            ch_preview = ", ".join(f"`{ch.name}`" for ch in channels_to_delete) or "*(ไม่มีห้องย่อย)*"
+            extra_flags: list[str] = []
+            if delete_category and category:
+                extra_flags.append(f"ลบหมวดหมู่ `{category.name}`")
+            if delete_roles:
+                extra_flags.append("ลบ Role `DM` และ `Player`")
+            extra_text = f"\n• เพิ่มเติม: {', '.join(extra_flags)}" if extra_flags else ""
+
+            async def _execute_cleanup(btn_inter: discord.Interaction) -> None:
+                invoked_ch_id = btn_inter.channel_id
+                await btn_inter.response.edit_message(
+                    content=f"🧹 กำลังเคลียร์ห้องทั้งหมดใต้หมวด `{category_name}`...", view=None
+                )
+
+                deleted_names: list[str] = []
+                errors: list[str] = []
+
+                # Delete other channels first, and delete the channel where the command was invoked last
+                ordered = sorted(channels_to_delete, key=lambda ch: ch.id == invoked_ch_id)
+                for ch in ordered:
+                    try:
+                        self.db.delete_campaign(ch.id)
+                        await ch.delete(reason=f"D&D Server Cleanup by {interaction.user}")
+                        deleted_names.append(ch.name)
+                    except discord.NotFound:
+                        pass
+                    except discord.Forbidden:
+                        errors.append(f"ไม่มีสิทธิ์ลบ `{ch.name}`")
+
+                if delete_category and category:
+                    try:
+                        await category.delete(reason=f"D&D Server Cleanup by {interaction.user}")
+                        deleted_names.append(f"[หมวด {category.name}]")
+                    except (discord.NotFound, discord.Forbidden):
+                        errors.append(f"ลบหมวด `{category.name}` ไม่สำเร็จ")
+
+                if delete_roles:
+                    for rname in ("dm", "player"):
+                        r = next((x for x in guild.roles if x.name.strip().lower() == rname), None)
+                        if r:
+                            try:
+                                await r.delete(reason=f"D&D Server Cleanup by {interaction.user}")
+                                deleted_names.append(f"[Role {r.name}]")
+                            except (discord.NotFound, discord.Forbidden):
+                                errors.append(f"ลบ Role `{r.name}` ไม่สำเร็จ (ตรวจสอบลำดับ Role ของบอท)")
+
+                # Only send follow-up if the invoking channel still exists
+                if not any(ch.id == invoked_ch_id for ch in channels_to_delete):
+                    summary = f"✅ เคลียร์เรียบร้อยแล้ว ({len(deleted_names)} รายการ): {', '.join(f'`{n}`' for n in deleted_names) or 'ไม่มี'}"
+                    if errors:
+                        summary += "\n⚠️ พบข้อขัดข้อง: " + "; ".join(errors)
+                    try:
+                        await btn_inter.followup.send(summary, ephemeral=True)
+                    except discord.HTTPException:
+                        pass
+
+            view = ConfirmActionView(
+                owner_id=interaction.user.id,
+                on_confirm=_execute_cleanup,
+                confirm_label=f"ยืนยันเคลียร์ {len(channels_to_delete)} ห้อง",
+            )
+            await interaction.response.send_message(
+                f"⚠️ **ยืนยันการเคลียร์ห้องทั้งหมดใต้หมวด `{category_name}`?**\n"
+                f"• ห้องที่จะถูกลบ ({len(channels_to_delete)} ห้อง): {truncate_text(ch_preview, 700)}\n"
+                f"• เซฟแคมเปญ ตัวละคร และประวัติ SQLite ของห้องเหล่านี้จะถูกล้างออกด้วย{extra_text}",
+                view=view,
+                ephemeral=True,
+            )
 
         @self.tree.command(name="dm_campaign_room", description="[DM/Admin] สร้างห้องแคมเปญใหม่, Archive ห้องที่เล่นจบเป็นอ่านอย่างเดียว, หรือลบห้องพร้อมล้างเซฟ")
         @app_commands.describe(
