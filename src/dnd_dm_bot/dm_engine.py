@@ -1,4 +1,4 @@
-"""Gemini-powered AI Dungeon Master engine with deterministic D&D tools."""
+"""Gemini-powered AI Dungeon Master engine with deterministic D&D & Aethel-Varn tools."""
 
 from __future__ import annotations
 
@@ -10,7 +10,13 @@ from google import genai
 from google.genai import types
 
 from .content_loader import GameContent
-from .database import CampaignState, Character, GameDatabase
+from .database import (
+    CampaignState,
+    Character,
+    GameDatabase,
+    ash_taint_info,
+    eclipse_clock_info,
+)
 from .dice import roll_dice
 
 logger = logging.getLogger(__name__)
@@ -55,11 +61,13 @@ class GeminiDMEngine:
             mood=self.content.starting_mood,
             active_quest=self.content.starting_quest,
             keep_characters=keep_characters,
+            faction_names=self.content.faction_names,
         )
         opening_prompt = (
             f"เริ่มแคมเปญ '{campaign.title}' ณ สถานที่ '{campaign.location}'\n"
             f"จุดเริ่มต้นเนื้อเรื่อง (Opening Hook): {self.content.opening_hook}\n"
-            "ช่วยบรรยายฉากเปิดอย่างมีชีวิตชีวา แนะนำบรรยากาศรอบตัว และถามปาร์ตี้ว่าแต่ละคนกำลังทำอะไรอยู่หรืออยากเริ่มจากตรงไหน"
+            "ช่วยบรรยายฉากเปิดอย่างมีชีวิตชีวา (ใช้คำโปรยเปิดฉากจากสไตล์ DM ด้วย) แนะนำบรรยากาศรอบตัว "
+            "และถามปาร์ตี้ว่าแต่ละคนกำลังทำอะไรอยู่หรืออยากเริ่มจากตรงไหน"
         )
         return self._run_dm_turn(
             channel_id=channel_id,
@@ -78,6 +86,7 @@ class GeminiDMEngine:
             location=self.content.starting_location,
             mood=self.content.starting_mood,
             active_quest=self.content.starting_quest,
+            faction_names=self.content.faction_names,
         )
         return self._run_dm_turn(
             channel_id=channel_id,
@@ -99,7 +108,8 @@ class GeminiDMEngine:
         transcript = "\n".join(f"[{m['speaker']}]: {m['content']}" for m in recent)
         prompt = (
             "ช่วยสรุปความคืบหน้าของแคมเปญ D&D นี้เป็นภาษาไทยแบบกระชับเป็นข้อๆ (ไม่เกิน 8 บรรทัด) "
-            "โดยเน้น: สถานที่ปัจจุบัน, เหตุการณ์สำคัญที่เพิ่งเกิด, NPC ที่เจอ, เควสต์ที่กำลังทำ, และปมที่ค้างอยู่\n\n"
+            "โดยเน้น: สถานที่ปัจจุบัน, เหตุการณ์สำคัญที่เพิ่งเกิด, NPC ที่เจอ, เควสต์ที่กำลังทำ, "
+            "ความลับที่ผู้เล่นค้นพบแล้ว, และปมที่ค้างอยู่\n\n"
             f"ความจำเดิมก่อนหน้า:\n{campaign.summary or '(ยังไม่มี)'}\n\n"
             f"บทสนทนาล่าสุด:\n{transcript}"
         )
@@ -172,15 +182,24 @@ class GeminiDMEngine:
         self, campaign: CampaignState, characters: list[Character]
     ) -> str:
         base = self.content.build_system_instruction()
+        clock_label, clock_effect = eclipse_clock_info(campaign.eclipse_clock)
+        factions_str = " | ".join(
+            f"{name}: {score:+d}" for name, score in campaign.factions.items()
+        )
 
         party_lines: list[str] = []
         if characters:
             for c in characters:
                 inv_text = ", ".join(f"{k} x{v}" for k, v in c.inventory.items()) or "ไม่มีไอเทม"
                 stats_text = " ".join(f"{k}:{v}" for k, v in c.stats.items())
+                taint_name, taint_gift, taint_curse = ash_taint_info(c.ash_taint)
+                taint_desc = (
+                    f"Ash-Taint: {c.ash_taint}/5 ({taint_name}, CON Save DC {10 + c.ash_taint})"
+                    + (f" [Gift: {taint_gift} | Curse: {taint_curse}]" if c.ash_taint > 0 else "")
+                )
                 party_lines.append(
                     f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}) | "
-                    f"HP: {c.hp}/{c.max_hp} | AC: {c.ac} | Gold: {c.gold} GP | "
+                    f"HP: {c.hp}/{c.max_hp} | AC: {c.ac} | Gold: {c.gold} GP | {taint_desc} | "
                     f"Stats: [{stats_text}] | กระเป๋า: {inv_text}"
                 )
         else:
@@ -192,6 +211,9 @@ class GeminiDMEngine:
             f"- สถานที่ปัจจุบัน: {campaign.location}\n"
             f"- บรรยากาศ: {campaign.mood}\n"
             f"- เควสต์หลักที่ทำอยู่: {campaign.active_quest}\n"
+            f"- นาฬิกาจันทรคราส (Eclipse Clock): **{campaign.eclipse_clock}/10** — {clock_label} ({clock_effect})\n"
+            f"- แสงตะเกียงอำพันคงเหลือ: **{campaign.lantern_hours} ชั่วโมง**\n"
+            f"- ความสัมพันธ์ 3 ขั้วอำนาจ (-3 ถึง +3): {factions_str}\n"
             f"- เทิร์นที่: {campaign.turn_count}\n"
             f"- สรุปความจำก่อนหน้า:\n{campaign.summary or '(เพิ่งเริ่มต้นแคมเปญ)'}\n\n"
             "## สมาชิกปาร์ตี้\n" + "\n".join(party_lines)
@@ -217,11 +239,11 @@ class GeminiDMEngine:
         """Create bound Python tool functions for Gemini Automatic Function Calling."""
 
         def tool_roll_dice(expression: str, reason: str = "") -> dict[str, Any]:
-            """ทอยลูกเต๋า D&D จริงด้วยโค้ด ใช้ทุกครั้งที่มี Skill Check, Attack, Saving Throw หรือ Damage
+            """ทอยลูกเต๋า D&D จริงด้วยโค้ด ใช้ทุกครั้งที่มี Skill Check, Attack, Saving Throw, Damage หรือสุ่มตาราง 1d8
 
             Args:
                 expression: สูตรลูกเต๋า เช่น '1d20+3', '2d20kh1', '2d6+2', '1d8'
-                reason: เหตุผลการทอย เช่น 'Perception Check ของกาย' หรือ 'ดาเมจดาบสั้น'
+                reason: เหตุผลการทอย เช่น 'CON Save ต้าน Ash-Taint' หรือ 'ดาเมจหอกทองเหลือง'
             """
             result = roll_dice(expression)
             label = f" ({reason})" if reason else ""
@@ -234,7 +256,7 @@ class GeminiDMEngine:
             Args:
                 player_name: ชื่อตัวละครในปาร์ตี้
                 delta: ค่า HP ที่เปลี่ยนแปลง เช่น -5 หรือ +4
-                reason: เหตุผล เช่น 'โดนก็อบลินฟัน' หรือ 'ดื่มโพชั่น'
+                reason: เหตุผล เช่น 'โดน Shadow โจมตี' หรือ 'ดื่มโพชั่น'
             """
             try:
                 char, old_hp, new_hp = self.db.update_character_hp(channel_id, player_name, int(delta))
@@ -244,6 +266,89 @@ class GeminiDMEngine:
             note = f" ({reason})" if reason else ""
             tool_events.append(f"❤️ **{char.name}** HP {old_hp} → **{new_hp}/{char.max_hp}** ({sign_str}){note}")
             return {"ok": True, "name": char.name, "old_hp": old_hp, "hp": new_hp, "max_hp": char.max_hp}
+
+        def tool_update_ash_taint(player_name: str, delta: int, reason: str = "") -> dict[str, Any]:
+            """เพิ่มหรือลดค่ามลทินเถ้าถ่าน (Ash-Taint: 0-5) ของตัวละคร
+
+            Args:
+                player_name: ชื่อตัวละคร
+                delta: ค่าที่เปลี่ยน เช่น +1 (ติดมลทิน) หรือ -1 (ชำระล้าง/ดื่มยาหยาดสุริยัน)
+                reason: เหตุผล เช่น 'ทอย CON Save ในหมอกพลาด' หรือ 'ดื่มยาหยาดสุริยัน'
+            """
+            try:
+                char, old_t, new_t = self.db.update_character_ash_taint(channel_id, player_name, int(delta))
+            except KeyError as exc:
+                return {"ok": False, "error": str(exc)}
+            taint_name, gift, curse = ash_taint_info(new_t)
+            sign_str = f"+{delta}" if delta > 0 else str(delta)
+            note = f" ({reason})" if reason else ""
+            tool_events.append(
+                f"🌫️ **{char.name}** Ash-Taint {old_t} → **{new_t}/5** [{taint_name}] ({sign_str}){note}"
+            )
+            return {
+                "ok": True,
+                "name": char.name,
+                "old_taint": old_t,
+                "ash_taint": new_t,
+                "tier_name": taint_name,
+                "gift": gift,
+                "curse": curse,
+                "next_con_save_dc": 10 + new_t,
+            }
+
+        def tool_update_eclipse_clock(delta: int, reason: str = "") -> dict[str, Any]:
+            """เดินหน้า (+1) หรือถอยหลัง (-1) นาฬิกาจันทรคราส (Eclipse Clock: 0-10)
+
+            Args:
+                delta: ค่าที่เปลี่ยนแปลง เช่น +1 หรือ -1
+                reason: เหตุผล เช่น 'พัก Long Rest ในหมอกเถ้า' หรือ 'จุดไฟเสาสุริยันโบราณสำเร็จ'
+            """
+            old_val, new_val = self.db.update_eclipse_clock(channel_id, int(delta))
+            label, effect = eclipse_clock_info(new_val)
+            sign_str = f"+{delta}" if delta > 0 else str(delta)
+            note = f" ({reason})" if reason else ""
+            tool_events.append(
+                f"🌑 Eclipse Clock: {old_val} → **{new_val}/10** [{label}] ({sign_str}){note}"
+            )
+            return {
+                "ok": True,
+                "old_value": old_val,
+                "eclipse_clock": new_val,
+                "stage": label,
+                "effect": effect,
+            }
+
+        def tool_update_lantern_hours(delta: int, reason: str = "") -> dict[str, Any]:
+            """ลดหรือเติมเวลาแสงตะเกียงอำพัน (หน่วยเป็นชั่วโมง, น้ำมัน 1 ขวด = +6 ชม.)
+
+            Args:
+                delta: จำนวนชั่วโมงที่เปลี่ยน เช่น -2 (เดินทางในหมอก) หรือ +6 (เติมน้ำมัน)
+                reason: เหตุผล เช่น 'เดินผ่านป่าหุบผาเพลิง 2 ชม.' หรือ 'เติมน้ำมันตะเกียงอำพัน'
+            """
+            old_val, new_val = self.db.update_lantern_hours(channel_id, int(delta))
+            sign_str = f"+{delta}" if delta > 0 else str(delta)
+            note = f" ({reason})" if reason else ""
+            warn = " ⚠️ **ตะเกียงดับแล้ว!**" if new_val == 0 else ""
+            tool_events.append(f"🏮 แสงตะเกียงอำพัน: {old_val} → **{new_val} ชม.** ({sign_str}){note}{warn}")
+            return {"ok": True, "old_hours": old_val, "lantern_hours": new_val, "is_extinguished": new_val == 0}
+
+        def tool_update_faction_reputation(
+            faction_name: str, delta: int, reason: str = ""
+        ) -> dict[str, Any]:
+            """ปรับค่าความสัมพันธ์กับหนึ่งใน 3 ขั้วอำนาจ (-3 ถึง +3)
+
+            Args:
+                faction_name: ชื่อฝ่าย ('ภาคีผู้เฝ้าสุริยัน', 'สหภาพโคมไฟ', หรือ 'กลุ่มผู้กระซิบในกระจก')
+                delta: ค่าที่เปลี่ยน เช่น +1 หรือ -1
+                reason: เหตุผล เช่น 'ช่วยลูกชายช่างตีเหล็ก' หรือ 'เปิดโปงจดหมายลับของภาคี'
+            """
+            resolved, old_val, new_val = self.db.update_faction_reputation(
+                channel_id, faction_name, int(delta)
+            )
+            sign_str = f"+{delta}" if delta > 0 else str(delta)
+            note = f" ({reason})" if reason else ""
+            tool_events.append(f"⚖️ ชื่อเสียง **{resolved}**: {old_val:+d} → **{new_val:+d}** ({sign_str}){note}")
+            return {"ok": True, "faction": resolved, "old_reputation": old_val, "reputation": new_val}
 
         def tool_add_item(player_name: str, item_name: str, quantity: int = 1) -> dict[str, Any]:
             """เพิ่มไอเทมเข้ากระเป๋าของตัวละคร
@@ -283,7 +388,7 @@ class GeminiDMEngine:
             Args:
                 player_name: ชื่อตัวละคร
                 delta: จำนวนทองที่เปลี่ยน (เช่น +25 หรือ -10)
-                reason: เหตุผล เช่น 'ซื้อโพชั่น' หรือ 'รางวัลเควสต์'
+                reason: เหตุผล เช่น 'ซื้อน้ำมันตะเกียง' หรือ 'รางวัลเควสต์'
             """
             try:
                 char, old_gold, new_gold = self.db.update_character_gold(channel_id, player_name, int(delta))
@@ -319,7 +424,7 @@ class GeminiDMEngine:
             }
 
         def tool_get_party_status() -> dict[str, Any]:
-            """ดึงสถานะล่าสุดของปาร์ตี้และฉากปัจจุบันทั้งหมด"""
+            """ดึงสถานะล่าสุดของปาร์ตี้ Eclipse Clock ตะเกียง ชื่อเสียงฝ่าย และฉากปัจจุบันทั้งหมด"""
             camp = self.db.get_campaign(channel_id)
             chars = self.db.list_characters(channel_id)
             return {
@@ -328,6 +433,9 @@ class GeminiDMEngine:
                     "location": camp.location if camp else "",
                     "mood": camp.mood if camp else "",
                     "active_quest": camp.active_quest if camp else "",
+                    "eclipse_clock": camp.eclipse_clock if camp else 0,
+                    "lantern_hours": camp.lantern_hours if camp else 0,
+                    "factions": camp.factions if camp else {},
                 },
                 "characters": [
                     {
@@ -339,15 +447,19 @@ class GeminiDMEngine:
                         "max_hp": c.max_hp,
                         "ac": c.ac,
                         "gold": c.gold,
+                        "ash_taint": c.ash_taint,
                         "inventory": c.inventory,
                     }
                     for c in chars
                 ],
             }
 
-        # Give clean tool names expected by the prompt
         tool_roll_dice.__name__ = "roll_dice"
         tool_update_character_hp.__name__ = "update_character_hp"
+        tool_update_ash_taint.__name__ = "update_ash_taint"
+        tool_update_eclipse_clock.__name__ = "update_eclipse_clock"
+        tool_update_lantern_hours.__name__ = "update_lantern_hours"
+        tool_update_faction_reputation.__name__ = "update_faction_reputation"
         tool_add_item.__name__ = "add_item"
         tool_remove_item.__name__ = "remove_item"
         tool_update_gold.__name__ = "update_gold"
@@ -357,6 +469,10 @@ class GeminiDMEngine:
         return [
             tool_roll_dice,
             tool_update_character_hp,
+            tool_update_ash_taint,
+            tool_update_eclipse_clock,
+            tool_update_lantern_hours,
+            tool_update_faction_reputation,
             tool_add_item,
             tool_remove_item,
             tool_update_gold,

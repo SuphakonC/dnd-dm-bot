@@ -11,7 +11,7 @@ from discord import app_commands
 
 from .config import BotConfig
 from .content_loader import load_game_content
-from .database import Character, GameDatabase
+from .database import Character, GameDatabase, ash_taint_info, eclipse_clock_info
 from .dice import roll_dice
 from .dm_engine import DMTurnResult, GeminiDMEngine
 
@@ -37,7 +37,6 @@ def split_discord_message(text: str, max_len: int = DISCORD_MAX_LEN) -> list[str
             if len(para) <= max_len:
                 current = para
             else:
-                # Hard-wrap oversized single paragraph
                 for i in range(0, len(para), max_len):
                     part = para[i : i + max_len]
                     if len(part) == max_len:
@@ -50,17 +49,21 @@ def split_discord_message(text: str, max_len: int = DISCORD_MAX_LEN) -> list[str
 
 
 def build_tool_events_embed(events: list[str]) -> discord.Embed:
-    embed = discord.Embed(
+    return discord.Embed(
         title="📜 บันทึกกลไกเกม (Dice & State)",
         description="\n".join(events),
         color=discord.Color.gold(),
     )
-    return embed
 
 
 def build_character_embed(char: Character) -> discord.Embed:
     stats_str = " | ".join(f"**{k}** {v}" for k, v in char.stats.items())
     inv_str = "\n".join(f"• {k} × {v}" for k, v in char.inventory.items()) or "• *(ว่างเปล่า)*"
+    taint_name, gift, curse = ash_taint_info(char.ash_taint)
+    taint_val = f"**{char.ash_taint}/5** ({taint_name}) • CON Save DC {10 + char.ash_taint}"
+    if char.ash_taint > 0:
+        taint_val += f"\n✨ *ผลดี:* {gift}\n☠️ *ผลเสีย:* {curse}"
+
     embed = discord.Embed(
         title=f"🛡️ {char.name}",
         description=f"{char.race} • {char.char_class} (เลเวล {char.level})",
@@ -69,6 +72,7 @@ def build_character_embed(char: Character) -> discord.Embed:
     embed.add_field(name="❤️ HP", value=f"{char.hp} / {char.max_hp}", inline=True)
     embed.add_field(name="🛡️ AC", value=str(char.ac), inline=True)
     embed.add_field(name="🪙 ทอง", value=f"{char.gold} GP", inline=True)
+    embed.add_field(name="🌫️ มลทินเถ้าถ่าน (Ash-Taint)", value=taint_val, inline=False)
     embed.add_field(name="📊 ค่าพลัง", value=stats_str, inline=False)
     embed.add_field(name="🎒 กระเป๋าไอเทม", value=inv_str, inline=False)
     if char.notes:
@@ -111,13 +115,12 @@ class DnDDMBot(discord.Client):
     async def on_ready(self) -> None:
         logger.info("Logged in as %s (ID: %s)", self.user, self.user.id if self.user else "?")
         await self.change_presence(
-            activity=discord.Game(name="D&D 5e • /dm_start")
+            activity=discord.Game(name="Aethel-Varn • /dm_start")
         )
 
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or not message.content.strip():
             return
-        # Ignore messages starting with common OOC prefixes like // or ((
         stripped = message.content.strip()
         if stripped.startswith("//") or stripped.startswith("(("):
             return
@@ -185,7 +188,6 @@ class DnDDMBot(discord.Client):
             lock = self._channel_locks[interaction.channel_id]
             async with lock:
                 try:
-                    # Hot-reload designer files on start
                     self.content = load_game_content(self.config.content_dir)
                     self.engine.reload_content(self.content)
                     result = await asyncio.to_thread(
@@ -236,7 +238,7 @@ class DnDDMBot(discord.Client):
                     "⚪ ปิดโหมด **Auto-DM** แล้ว (ใช้ `/dm_action` หรือแท็กชื่อบอทเมื่อต้องการให้ DM ตอบ)"
                 )
 
-        @self.tree.command(name="dm_reload", description="โหลดไฟล์เนื้อเรื่อง/เกมดีไซน์จากโฟลเดอร์ content/ ใหม่ทันที")
+        @self.tree.command(name="dm_reload", description="โหลดไฟล์เนื้อเรื่อง/เกมดีไซน์และแผนที่จากโฟลเดอร์ content/ ใหม่ทันที")
         async def dm_reload(interaction: discord.Interaction) -> None:
             try:
                 self.content = load_game_content(self.config.content_dir)
@@ -248,7 +250,8 @@ class DnDDMBot(discord.Client):
                 f"🔄 โหลดไฟล์เกมดีไซน์และเนื้อเรื่องใหม่เรียบร้อยแล้ว!\n"
                 f"• แคมเปญ: **{self.content.campaign_title}**\n"
                 f"• NPC ที่โหลด: {len(self.content.npcs.get('npcs', []))} ตัว\n"
-                f"• เควสต์หลัก: {len(self.content.quests.get('main_quests', []))} เควสต์"
+                f"• เควสต์หลัก: {len(self.content.quests.get('main_quests', []))} องก์\n"
+                f"• แผนที่พร้อมใช้: {len(self.content.maps.get('maps', {}))} แผนที่"
             )
 
         @self.tree.command(name="dm_summary", description="สรุปเนื้อเรื่องที่ผ่านมาในห้องนี้และอัปเดตความจำของ DM")
@@ -269,6 +272,29 @@ class DnDDMBot(discord.Client):
                     color=discord.Color.teal(),
                 )
                 await interaction.followup.send(embed=embed)
+
+        @self.tree.command(name="map", description="แสดงแผนที่ ASCII ของโลก เมืองหลัก หรือดันเจี้ยน")
+        @app_commands.describe(name="เลือกแผนที่ที่ต้องการดู")
+        @app_commands.choices(
+            name=[
+                app_commands.Choice(name="หุบเขาอาเอเธลวาร์น (Regional Map)", value="regional"),
+                app_commands.Choice(name="นครากระจกเงา (Mirrorgate City)", value="mirrorgate"),
+                app_commands.Choice(name="สุสานใต้โบสถ์แสงจาง (Act I Dungeon)", value="reliquary"),
+            ]
+        )
+        async def map_cmd(interaction: discord.Interaction, name: str = "regional") -> None:
+            map_data = self.content.get_map(name)
+            if not map_data:
+                await interaction.response.send_message(f"⚠️ ไม่พบแผนที่ `{name}` ใน `content/maps.yaml`", ephemeral=True)
+                return
+            embed = discord.Embed(
+                title=map_data["title"],
+                description=f"```text\n{map_data['ascii'].strip()}\n```",
+                color=discord.Color.dark_gold(),
+            )
+            if map_data["legend"]:
+                embed.add_field(name="📍 คำอธิบายสัญลักษณ์", value=map_data["legend"].strip(), inline=False)
+            await interaction.response.send_message(embed=embed)
 
         @self.tree.command(name="char_create", description="สร้างหรือแก้ไขตัวละครของคุณในห้องนี้")
         @app_commands.describe(
@@ -305,7 +331,7 @@ class DnDDMBot(discord.Client):
                 embed=build_character_embed(char),
             )
 
-        @self.tree.command(name="char_sheet", description="ดูข้อมูลตัวละคร กระเป๋าไอเทม และเงินของคุณ")
+        @self.tree.command(name="char_sheet", description="ดูข้อมูลตัวละคร ค่า Ash-Taint กระเป๋าไอเทม และเงินของคุณ")
         async def char_sheet(interaction: discord.Interaction) -> None:
             if interaction.channel_id is None:
                 return
@@ -318,7 +344,7 @@ class DnDDMBot(discord.Client):
                 return
             await interaction.response.send_message(embed=build_character_embed(char))
 
-        @self.tree.command(name="party", description="ดูสถานะปาร์ตี้และฉากปัจจุบันของห้องนี้")
+        @self.tree.command(name="party", description="ดูสถานะปาร์ตี้ นาฬิกาจันทรคราส ตะเกียง และความสัมพันธ์ 3 ขั้วอำนาจ")
         async def party(interaction: discord.Interaction) -> None:
             if interaction.channel_id is None:
                 return
@@ -329,14 +355,36 @@ class DnDDMBot(discord.Client):
                 color=discord.Color.green(),
             )
             if campaign:
+                clock_label, clock_effect = eclipse_clock_info(campaign.eclipse_clock)
+                bar = "🌑" * campaign.eclipse_clock + "🌕" * (10 - campaign.eclipse_clock)
                 embed.add_field(
                     name="🗺️ สถานการณ์ปัจจุบัน",
-                    value=f"**สถานที่:** {campaign.location}\n**บรรยากาศ:** {campaign.mood}\n**เควสต์หลัก:** {campaign.active_quest}",
+                    value=(
+                        f"**สถานที่:** {campaign.location}\n"
+                        f"**บรรยากาศ:** {campaign.mood}\n"
+                        f"**เควสต์หลัก:** {campaign.active_quest}"
+                    ),
                     inline=False,
                 )
+                embed.add_field(
+                    name=f"🌑 นาฬิกาจันทรคราส ({campaign.eclipse_clock}/10 — {clock_label})",
+                    value=f"{bar}\n*{clock_effect}*",
+                    inline=False,
+                )
+                embed.add_field(
+                    name="🏮 แสงตะเกียงอำพัน",
+                    value=f"**{campaign.lantern_hours} ชั่วโมง**",
+                    inline=True,
+                )
+                factions_text = "\n".join(
+                    f"• **{name}:** `{score:+d}`" for name, score in campaign.factions.items()
+                )
+                embed.add_field(name="⚖️ ความสัมพันธ์ 3 ขั้วอำนาจ", value=factions_text, inline=True)
+
             if chars:
                 lines = [
-                    f"• **{c.name}** ({c.race} {c.char_class} Lv.{c.level}) — ❤️ {c.hp}/{c.max_hp} | 🛡️ AC {c.ac} | 🪙 {c.gold} GP"
+                    f"• **{c.name}** ({c.race} {c.char_class} Lv.{c.level}) — "
+                    f"❤️ {c.hp}/{c.max_hp} | 🛡️ AC {c.ac} | 🌫️ Taint {c.ash_taint}/5 | 🪙 {c.gold} GP"
                     for c in chars
                 ]
                 embed.add_field(name="👥 สมาชิกปาร์ตี้", value="\n".join(lines), inline=False)

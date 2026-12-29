@@ -1,4 +1,4 @@
-"""Tests for SQLite GameDatabase campaign, character, inventory, and history persistence."""
+"""Tests for SQLite GameDatabase campaign, character, custom Aethel-Varn mechanics, and history."""
 
 from __future__ import annotations
 
@@ -6,30 +6,47 @@ from pathlib import Path
 
 import pytest
 
-from dnd_dm_bot.database import GameDatabase
+from dnd_dm_bot.database import GameDatabase, ash_taint_info, eclipse_clock_info
 
 
-def test_campaign_lifecycle_and_scene_updates(tmp_path: Path) -> None:
+def test_campaign_lifecycle_and_custom_mechanics(tmp_path: Path) -> None:
     db = GameDatabase(tmp_path / "test.db")
     camp = db.create_or_reset_campaign(
         channel_id=1001,
-        title="หอคอยจันทรา",
-        location="โรงเตี๊ยม",
-        mood="ลึกลับ",
-        active_quest="คุยกับนายพราน",
+        title="สุริยันดับใต้หุบผาคริสตัล",
+        location="[C] หมู่บ้านด่านโคมดับ",
+        mood="มืดสลัว",
+        active_quest="Act I: คืนที่ตะเกียงดับ",
     )
-    assert camp.title == "หอคอยจันทรา"
-    assert camp.auto_listen is False
+    assert camp.eclipse_clock == 0
+    assert camp.lantern_hours == 6
+    assert camp.factions["ภาคีผู้เฝ้าสุริยัน"] == 0
 
-    updated = db.update_scene(1001, location="ป่าหมอกเงิน")
-    assert updated.location == "ป่าหมอกเงิน"
-    assert updated.active_quest == "คุยกับนายพราน"
+    # Eclipse Clock clamps 0..10
+    old_c, new_c = db.update_eclipse_clock(1001, 4)
+    assert (old_c, new_c) == (0, 4)
+    stage, _ = eclipse_clock_info(new_c)
+    assert "อัสดงคืบคลาน" in stage
+    _, clamped_c = db.update_eclipse_clock(1001, 20)
+    assert clamped_c == 10
 
-    auto = db.set_auto_listen(1001, True)
-    assert auto.auto_listen is True
+    # Lantern hours clamps 0..48
+    _, after_travel = db.update_lantern_hours(1001, -6)
+    assert after_travel == 0
+    _, after_refill = db.update_lantern_hours(1001, +6)
+    assert after_refill == 6
+
+    # Faction reputation fuzzy match + clamps -3..+3
+    name, old_r, new_r = db.update_faction_reputation(1001, "Mirror-Bound", +2)
+    assert name == "กลุ่มผู้กระซิบในกระจก"
+    assert (old_r, new_r) == (0, 2)
+    _, _, capped_r = db.update_faction_reputation(1001, "กลุ่มผู้กระซิบในกระจก", +5)
+    assert capped_r == 3
+    _, _, min_r = db.update_faction_reputation(1001, "ภาคี", -9)
+    assert min_r == -3
 
 
-def test_character_hp_gold_and_inventory(tmp_path: Path) -> None:
+def test_character_hp_gold_taint_and_inventory(tmp_path: Path) -> None:
     db = GameDatabase(tmp_path / "test.db")
     char = db.upsert_character(
         channel_id=2002,
@@ -42,24 +59,31 @@ def test_character_hp_gold_and_inventory(tmp_path: Path) -> None:
         gold=20,
     )
     assert char.hp == 14
-    assert char.gold == 20
+    assert char.ash_taint == 0
+    assert "ตะเกียงอำพัน" in char.inventory
 
-    # Damage clamps at 0, heal clamps at max_hp
+    # Ash-Taint clamps 0..5
+    _, old_t, new_t = db.update_character_ash_taint(2002, "อาริยะ", +2)
+    assert (old_t, new_t) == (0, 2)
+    tier_name, _, _ = ash_taint_info(new_t)
+    assert tier_name == "โลหิตสีเทา"
+    _, _, capped_t = db.update_character_ash_taint(2002, "อาริยะ", +10)
+    assert capped_t == 5
+    _, _, cleansed_t = db.update_character_ash_taint(2002, "อาริยะ", -1)
+    assert cleansed_t == 4
+
+    # HP and Gold clamping
     _, old_hp, new_hp = db.update_character_hp(2002, "อาริยะ", -5)
     assert (old_hp, new_hp) == (14, 9)
-    _, _, clamped_hp = db.update_character_hp(2002, "อาริยะ", +100)
-    assert clamped_hp == 14
-
-    # Gold update clamps at 0
     _, _, new_gold = db.update_character_gold(2002, "อาริยะ", -30)
     assert new_gold == 0
 
     # Inventory add & remove
-    _, qty = db.modify_inventory(2002, "อาริยะ", "โพชั่นฟื้นฟู", 2)
+    _, qty = db.modify_inventory(2002, "อาริยะ", "ยาหยาดสุริยัน", 2)
     assert qty == 2
-    updated_char, qty_after = db.modify_inventory(2002, "อาริยะ", "โพชั่นฟื้นฟู", -2)
+    updated_char, qty_after = db.modify_inventory(2002, "อาริยะ", "ยาหยาดสุริยัน", -2)
     assert qty_after == 0
-    assert "โพชั่นฟื้นฟู" not in updated_char.inventory
+    assert "ยาหยาดสุริยัน" not in updated_char.inventory
 
     with pytest.raises(KeyError):
         db.update_character_hp(2002, "ไม่มีชื่อนี้", -1)

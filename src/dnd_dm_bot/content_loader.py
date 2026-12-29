@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ class GameContent:
     quests: dict[str, Any]
     npcs: dict[str, Any]
     items_and_monsters: dict[str, Any]
+    maps: dict[str, Any] = field(default_factory=dict)
 
     @property
     def campaign_title(self) -> str:
@@ -24,24 +25,41 @@ class GameContent:
     @property
     def starting_location(self) -> str:
         start = self.world.get("starting_scene") or {}
-        return str(start.get("location") or "โรงเตี๊ยมชายแดน")
+        return str(start.get("location") or "หมู่บ้านด่านโคมดับ")
 
     @property
     def starting_mood(self) -> str:
         start = self.world.get("starting_scene") or {}
-        return str(start.get("mood") or "อบอุ่นแต่แฝงความลึกลับ")
+        return str(start.get("mood") or "มืดสลัวและตึงเครียด")
 
     @property
     def starting_quest(self) -> str:
         main_quests = self.quests.get("main_quests") or []
         if main_quests and isinstance(main_quests[0], dict):
-            return str(main_quests[0].get("title") or "สำรวจข่าวลือในเมือง")
-        return "สำรวจข่าวลือในเมือง"
+            return str(main_quests[0].get("title") or "สำรวจข่าวลือในหมู่บ้าน")
+        return "สำรวจข่าวลือในหมู่บ้าน"
 
     @property
     def opening_hook(self) -> str:
         start = self.world.get("starting_scene") or {}
         return str(start.get("opening_hook") or "ปาร์ตี้ได้มารวมตัวกันเพื่อเริ่มต้นการผจญภัย")
+
+    @property
+    def faction_names(self) -> list[str]:
+        factions = self.world.get("factions") or []
+        names = [str(f["name"]) for f in factions if isinstance(f, dict) and f.get("name")]
+        return names or ["ภาคีผู้เฝ้าสุริยัน", "สหภาพโคมไฟ", "กลุ่มผู้กระซิบในกระจก"]
+
+    def get_map(self, map_key: str) -> dict[str, str] | None:
+        all_maps = self.maps.get("maps") or {}
+        entry = all_maps.get(map_key)
+        if not isinstance(entry, dict):
+            return None
+        return {
+            "title": str(entry.get("title") or map_key),
+            "legend": str(entry.get("legend") or ""),
+            "ascii": str(entry.get("ascii") or ""),
+        }
 
     def build_system_instruction(self) -> str:
         """Assemble the master system prompt from all designer files."""
@@ -51,10 +69,12 @@ class GameContent:
             "# บทบาทและกฎเหล็กของ AI Dungeon Master\n"
             "คุณคือ Dungeon Master (DM) สำหรับเกม Tabletop RPG / D&D 5e บน Discord\n"
             "- ตอบเป็นภาษาไทยอย่างเป็นธรรมชาติ สนุก ชวนติดตาม และกระชับพอดีสำหรับอ่านใน Discord (ไม่เกิน 2-3 ย่อหน้าต่อเทิร์น)\n"
-            "- ทุกครั้งที่ต้องทอยเต๋า (Skill Check, Attack Roll, Saving Throw, Damage) **ต้องเรียกใช้ tool `roll_dice` เสมอ** ห้ามสุ่มตัวเลขในใจเอง\n"
-            "- เมื่อผู้เล่นบาดเจ็บ ฟื้นฟู ได้/เสียไอเทม ได้/เสียเงิน หรือเปลี่ยนฉาก **ต้องเรียกใช้ tool อัปเดตสถานะที่เกี่ยวข้องเสมอ** (`update_character_hp`, `add_item`, `remove_item`, `update_gold`, `set_scene`)\n"
+            "- ทุกครั้งที่ต้องทอยเต๋า (Skill Check, Attack Roll, Saving Throw, Damage, ตารางสุ่ม 1d8) **ต้องเรียกใช้ tool `roll_dice` เสมอ** ห้ามสุ่มตัวเลขในใจเอง\n"
+            "- เมื่อผู้เล่นบาดเจ็บ ฟื้นฟู ได้/เสียไอเทม ได้/เสียเงิน เปลี่ยนฉาก หรือมีการเปลี่ยนแปลงของระบบเฉพาะแคมเปญ "
+            "**ต้องเรียกใช้ tool ที่เกี่ยวข้องเสมอ** (`update_character_hp`, `add_item`, `remove_item`, `update_gold`, `set_scene`, "
+            "`update_eclipse_clock`, `update_ash_taint`, `update_lantern_hours`, `update_faction_reputation`)\n"
             "- ห้ามตัดสินใจแทนตัวละครของผู้เล่น จบแต่ละเทิร์นด้วยการเปิดโอกาสให้ผู้เล่นเลือกการกระทำต่อ (เสนอทางเลือก 2-3 ข้อ หรือถามว่าอยากทำอะไรต่อ)\n"
-            "- อ้างอิงข้อมูลโลก ตัวละคร NPC เควสต์ ไอเทม และมอนสเตอร์จากไฟล์เกมดีไซน์ด้านล่างอย่างเคร่งครัด"
+            "- อ้างอิงข้อมูลโลก ตัวละคร NPC เควสต์ ไอเทม และมอนสเตอร์จากไฟล์เกมดีไซน์ด้านล่างอย่างเคร่งครัด และเก็บความลับ DM-only ไว้จนกว่าผู้เล่นจะค้นพบเอง"
         )
 
         if self.dm_style.strip():
@@ -105,4 +125,5 @@ def load_game_content(content_dir: str | Path) -> GameContent:
         quests=_read_yaml_safe(root / "quests.yaml"),
         npcs=_read_yaml_safe(root / "npcs.yaml"),
         items_and_monsters=_read_yaml_safe(root / "items_and_monsters.yaml"),
+        maps=_read_yaml_safe(root / "maps.yaml"),
     )

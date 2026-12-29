@@ -1,7 +1,17 @@
-# 🐉 D&D AI Dungeon Master Bot (Discord + Google Gemini)
+# 🐉 D&D AI Dungeon Master Bot — สุริยันดับใต้หุบผาคริสตัล (The Shattered Sun of Aethel-Varn)
 
-บอท Discord ที่ทำหน้าที่เป็น **AI Dungeon Master (DM)** สำหรับเล่น D&D / TTRPG กับเพื่อนในเซิร์ฟเวอร์ส่วนตัว  
-ขับเคลื่อนด้วย **Google Gemini API (`google-genai`)** + **ระบบทอยเต๋าและเก็บสถานะจริงด้วยโค้ด (SQLite)** เพื่อให้ AI เล่าเรื่องได้สนุกโดยไม่มั่วค่า HP เงิน หรือผลลูกเต๋า
+บอท Discord ที่ทำหน้าที่เป็น **AI Dungeon Master (DM)** สำหรับแคมเปญ **สุริยันดับใต้หุบผาคริสตัล (Level 1 -> Level 5)**  
+ขับเคลื่อนด้วย **Google Gemini API (`google-genai`)** + **ระบบทอยเต๋าและติดตามกลไกเฉพาะแคมเปญด้วยโค้ดจริง (SQLite)**
+
+---
+
+## ✨ ระบบเฉพาะแคมเปญที่บอทรองรับอัตโนมัติ
+
+- **🌑 นาฬิกาจันทรคราส (Eclipse Clock: 0–10):** ติดตามระดับความวิกฤตของหุบเขา (`รุ่งสางสลัว` → `อัสดงคืบคลาน` → `รัตติกาลอำมหิต` → `มหาสุริยคราส`) ผ่าน Tool `update_eclipse_clock`
+- **🌫️ มลทินเถ้าถ่าน (Ash-Taint: 0–5 ต่อตัวละคร):** คำนวณค่า CON Save (`DC = 10 + T`) พร้อมแสดงผลดี (Gift of Ash) และผลเสีย (Curse of Ash) บน `/char_sheet`
+- **🏮 ระบบตะเกียงอำพัน (Lantern Oil):** ติดตามชั่วโมงแสงสว่างคงเหลือและแจ้งเตือนเมื่อตะเกียงดับในเขตหมอก
+- **⚖️ ความสัมพันธ์ 3 ขั้วอำนาจ (`-3` ถึง `+3`):** ภาคีผู้เฝ้าสุริยัน, สหภาพโคมไฟ, และกลุ่มผู้กระซิบในกระจก
+- **🗺️ แผนที่ ASCII ในแชท (`/map`):** เปิดดูแผนที่ภูมิภาค หุบเขาอาเอเธลวาร์น, นครากระจกเงา และสุสานใต้โบสถ์แสงจางได้ทันที
 
 ---
 
@@ -9,47 +19,38 @@
 
 | บทบาท | รับผิดชอบส่วนไหน | ไฟล์ที่เกี่ยวข้อง |
 |---|---|---|
-| **คุณ (Game Designer & Story)** | ออกแบบโลก, เนื้อเรื่อง, เควสต์, NPC, มอนสเตอร์, ไอเทม และสไตล์การเล่าของ DM | โฟลเดอร์ [`content/`](content/) ทั้งหมด (แก้แล้วใช้ `/dm_reload` ได้ทันที) |
-| **ส่วนแกนหลักที่สร้างไว้ให้แล้ว (Core Bot)** | โครงสร้างบอท Discord, เชื่อมต่อ Gemini Function Calling, ระบบทอยเต๋า, SQLite, สรุปความจำอัตโนมัติ และชุดเทสต์ | `src/dnd_dm_bot/`, `tests/` |
-| **เพื่อนของคุณ (Dev Partner)** | ดูรายการงานต่อยอดด้านล่าง เช่น ระบบต่อสู้ Initiative, อัปเกรด Character Sheet, แผนที่/ภาพประกอบ, และนำบอทขึ้นโฮสต์ 24 ชม. | ดูหัวข้อ **งานแนะนำสำหรับเพื่อน** ด้านล่าง |
+| **Game Designer & Story** | โลก, เนื้อเรื่อง 4 องก์, NPC, มอนสเตอร์, ไอเทม, แผนที่ และสไตล์ DM | [`content/`](content/), [`docs/campaign_bible.md`](docs/campaign_bible.md) |
+| **Core Bot (พร้อมใช้งาน)** | Discord Bot, Gemini Function Calling, Dice Roller, SQLite (Eclipse/Taint/Lantern/Factions), `/map` และชุดเทสต์ | `src/dnd_dm_bot/`, `tests/` |
+| **Dev Partner (`snibzyz`)** | ดูรายการงานต่อยอดด้านล่าง เช่น Combat Initiative, Character Sheet Stats, Discord UI Buttons/Modals และ Hosting | ดูหัวข้อ **งานแนะนำสำหรับเพื่อน** |
 
 ---
 
-## 📋 งานแนะนำสำหรับเพื่อน (Next Milestones / Issues)
-
-ส่วนที่แยกให้เพื่อนหยิบไปต่อยอดได้ทันทีโดยไม่ชนกับไฟล์เนื้อเรื่องใน `content/`:
+## 📋 งานแนะนำสำหรับเพื่อน (`snibzyz`)
 
 1. **ระบบต่อสู้แบบ Turn-based (`combat.py`)**
-   - เพิ่มคำสั่ง `/combat_start`, `/initiative`, `/next_turn`, `/combat_end` เก็บลำดับเทิร์นและ HP มอนสเตอร์ใน SQLite
+   - เพิ่ม `/combat_start`, `/initiative`, `/next_turn`, `/combat_end` + ตัวติดตาม HP มอนสเตอร์ (รองรับ Lair Action Initiative 20 ของ Echo of Vael'Kor!)
 2. **อัปเกรด Character Sheet & เลเวลอัป**
-   - เพิ่มคำสั่ง `/char_edit`, `/char_stats` (ปรับ STR/DEX/CON/INT/WIS/CHA พร้อมคำนวณ Modifier อัตโนมัติ), และระบบ XP / Level Up
+   - เพิ่ม `/char_edit`, `/char_stats` (STR/DEX/CON/INT/WIS/CHA + Modifier) และปรับ Max HP อัตโนมัติเมื่อโดน Ash-Taint ระดับ 2
 3. **Interactive UI ของ Discord (Buttons / Modals)**
-   - ทำ Modal ฟอร์มสร้างตัวละครสวยๆ และปุ่มกดทอยเต๋า / กดเลือกตัวเลือกท้ายข้อความ DM
-4. **ระบบบันทึกภาพประกอบฉาก / แผนที่ (Optional)**
-   - เพิ่มคำสั่งสร้างหรือแนบภาพแผนที่/NPC จากโฟลเดอร์ `assets/` เวลาเปลี่ยนฉาก
+   - ฟอร์ม Modal สร้างตัวละคร และปุ่มกดทอยเต๋า / กดเลือกทางเลือกท้ายข้อความ DM
+4. **Fog-of-War สำหรับแผนที่ดันเจี้ยน**
+   - อัปเกรด `/map reliquary` ให้ค่อยๆ เปิดห้อง `[R4]` เมื่อปาร์ตี้ค้นพบประตูลับแล้ว
 5. **Deployment / Hosting**
-   - เขียน `Dockerfile` หรือตั้งค่าขึ้น Railway / Render / VPS เพื่อให้บอทออนไลน์ 24 ชั่วโมง
+   - เขียน `Dockerfile` หรือตั้งค่าขึ้น Railway / Render / VPS เพื่อให้ออนไลน์ 24 ชั่วโมง
 
 ---
 
 ## 🚀 วิธีติดตั้งและรันบอทในเครื่อง (Windows)
 
 ### 1. สร้างบอทใน Discord Developer Portal
-1. ไปที่ [Discord Developer Portal](https://discord.com/developers/applications) → กด **New Application**
-2. เข้าเมนู **Bot** → กด **Reset Token** แล้วคัดลอก Token เก็บไว้
-3. ในหน้า **Bot** เดียวกัน เลื่อนลงมาเปิด **Message Content Intent** (สำคัญมาก ถ้าต้องการให้บอทอ่านแชทโหมด Auto-DM)
-4. เข้าเมนู **OAuth2 → URL Generator**:
-   - Scopes: ติ๊ก `bot` และ `applications.commands`
-   - Bot Permissions: ติ๊ก `Send Messages`, `Embed Links`, `Read Message History`, `View Channels`
-   - นำ URL ที่ได้ไปเปิดในเบราว์เซอร์เพื่อเชิญบอทเข้าเซิร์ฟเวอร์ของคุณ
+1. ไปที่ [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → เมนู **Bot** → **Reset Token**
+2. เปิด **Message Content Intent** ในหน้า Bot
+3. เข้า **OAuth2 → URL Generator** ติ๊ก `bot`, `applications.commands` และสิทธิ์ `Send Messages`, `Embed Links`, `Read Message History`, `View Channels` แล้วเชิญเข้าเซิร์ฟเวอร์
 
-### 2. ขอ Gemini API Key
-1. ไปที่ [Google AI Studio](https://aistudio.google.com/apikey) → สร้าง API Key
-
-### 3. ตั้งค่าไฟล์ `.env` และรันบอท
-1. คัดลอก `.env.example` เป็น `.env`
-2. ใส่ `DISCORD_TOKEN` และ `GEMINI_API_KEY` ลงใน `.env` (แนะนำให้ใส่ `DISCORD_GUILD_ID` ด้วยเพื่อให้ Slash Command ขึ้นทันที)
-3. รันบอทได้เลยผ่าน `run.bat` หรือใน PowerShell:
+### 2. ขอ Gemini API Key & ตั้งค่า `.env`
+1. สร้างคีย์จาก [Google AI Studio](https://aistudio.google.com/apikey)
+2. คัดลอก `.env.example` เป็น `.env` แล้วใส่ `DISCORD_TOKEN`, `GEMINI_API_KEY` (และ `DISCORD_GUILD_ID` เพื่อให้ Slash Command ซิงค์ทันที)
+3. รันผ่าน `run.bat` หรือ:
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:PYTHONPATH="src"
@@ -63,14 +64,15 @@ $env:PYTHONPATH="src"
 | คำสั่ง | หน้าที่ |
 |---|---|
 | `/char_create` | สร้างหรือแก้ไขตัวละครของคุณในห้องนี้ |
-| `/char_sheet` | ดูการ์ดตัวละคร HP, AC, ทอง และกระเป๋าไอเทม |
-| `/party` | ดูสมาชิกปาร์ตี้และสถานการณ์ปัจจุบันของห้อง |
+| `/char_sheet` | ดูการ์ดตัวละคร HP, AC, Ash-Taint, ทอง และกระเป๋าไอเทม |
+| `/party` | ดูสมาชิกปาร์ตี้, Eclipse Clock, แสงตะเกียง และความสัมพันธ์ 3 ฝ่าย |
+| `/map` | แสดงแผนที่ ASCII (`regional`, `mirrorgate`, `reliquary`) |
 | `/dm_start` | เริ่มแคมเปญใหม่จากไฟล์ใน `content/` (DM จะเปิดฉากให้ทันที) |
 | `/dm_action` | ส่งการกระทำหรือคำพูดของตัวละครให้ AI DM |
-| `/dm_mode` | เปิด/ปิดโหมด **Auto-DM** (พิมพ์แชทเล่น RP ได้เลย; พิมพ์ `//` นำหน้าหากคุยกันนอกเกม) |
-| `/dm_reload` | โหลดไฟล์เนื้อเรื่อง/เกมดีไซน์จาก `content/` ใหม่ทันทีโดยไม่ต้องรีสตาร์ทบอท |
+| `/dm_mode` | เปิด/ปิดโหมด **Auto-DM** (พิมพ์เล่น RP ได้เลย; พิมพ์ `//` นำหน้าเพื่อคุย OOC) |
+| `/dm_reload` | โหลดไฟล์เนื้อเรื่องและแผนที่จาก `content/` ใหม่ทันที |
 | `/dm_summary` | สรุปเนื้อเรื่องที่ผ่านมาและบันทึกความจำของ DM |
-| `/roll` | ทอยลูกเต๋า เช่น `1d20+5`, `2d20kh1` (Advantage), `2d20kl1` (Disadvantage), `4d6dl1` |
+| `/roll` | ทอยลูกเต๋า เช่น `1d20+5`, `adv`, `dis`, `4d6dl1` |
 
 ---
 

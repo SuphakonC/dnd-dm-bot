@@ -1,29 +1,83 @@
 # ==========================================================
-# ไอเทมและมอนสเตอร์ (Items & Monsters)
+# ไอเทม มอนสเตอร์ บอส และตารางเหตุการณ์ในหมอก (Items, Monsters & Encounters)
 # ==========================================================
 
 items:
-  - name: "โพชั่นฟื้นฟูพลังชีวิต"
-    type: "consumable"
-    effect: "ฟื้นฟู HP 2d4+2 หน่วย"
-    value_gp: 25
-  - name: "เศษคริสตัลจันทร์แดง"
-    type: "quest_item"
-    effect: "เปล่งแสงสั่นสะเทือนเมื่อเข้าใกล้เวทมนตร์ของภาคีเงาจันทร์"
-    value_gp: 0
-  - name: "เข็มกลัดผู้พิทักษ์โอ๊คเฮเวน"
-    type: "trinket"
-    effect: "ได้รับความเคารพและส่วนลด 10% ในร้านค้าหมู่บ้านโอ๊คเฮเวน"
-    value_gp: 15
+  - name: "น้ำมันตะเกียงอำพัน (Amber Lantern Oil)"
+    rarity: "Common"
+    effect: "เติมแสงตะเกียงอำพันได้ 6 ชั่วโมง ป้องกันการทอย CON Save รับ Ash-Taint ในเขตหมอก"
+  - name: "ยาหยาดสุริยัน (Sun-Dew Elixir)"
+    rarity: "Uncommon"
+    effect: "ดื่มเพื่อลดระดับ Ash-Taint ลง 1 ระดับทันที"
+  - name: "Sun-Touched Dagger"
+    rarity: "Uncommon (พบในห้องลับ R4 สุสานใต้โบสถ์แสงจาง)"
+    effect: "+1 Dagger เรืองแสงระยะ 10 ฟุตเมื่อมี Undead อยู่ใกล้"
+  - name: "ตะเกียงกระจกอำพัน (Amber-Lens Lantern)"
+    rarity: "Uncommon"
+    effect: "วันละ 1 ครั้ง หมุนเลนส์เป็นโหมด Focusing Beam ระยะ 60 ฟุต เปิดเผย Invisible Creature และทำให้ Undead ในลำแสงติด Disadvantage 1 เทิร์น"
+  - name: "เข็มกลัดผู้พิทักษ์รุ่งสาง (Brooch of the Pale Dawn)"
+    rarity: "Uncommon (Attunement)"
+    effect: "ได้ Advantage ในการทอย CON Save ต้าน Ash-Taint และปล่อยแสง Radiant ระเบิดรอบตัว 10 ฟุต (2d6 damage) ได้ 1 ครั้ง/Long Rest"
+  - name: "กริชหักแห่งเงาสะท้อน (Shard of the Mirror-Bound)"
+    rarity: "Rare (Attunement)"
+    effect: "+1 Dagger เพิ่มดาเมจ +1d6 Necrotic หากผู้ใช้มี Ash-Taint >= 1 แต่ทุกครั้งที่ทอยได้ Nat 1 ผู้ใช้ได้รับ +1 Ash-Taint ทันที"
+  - name: "แกนกระจกสุริยัน (Prism Core)"
+    rarity: "Artifact / Quest Item (รางวัล Act III)"
+    effect: "ใช้ปลดล็อกทางเข้าชั้นบนสุดของหอคอยศิลาขาว และใช้ซ่อมกรงขังในฉากจบ The True Dawn"
 
 monsters:
-  - name: "หมาป่าเงา (Shadow Wolf)"
-    hp: 11
-    ac: 13
-    attack: "กัด (+4 to hit, ดาเมจ 1d6+2)"
-    behavior: "ชอบโจมตีเป็นฝูงและซุ่มจากเงามืด แพ้แสงไฟจ้า"
-  - name: "ลูกศิษย์ภาคีเงาจันทร์ (Lunar Cultist)"
-    hp: 14
+  - name: "Ash-Husk (Zombie เถ้าถ่าน)"
+    cr: "1/2"
+    ac: 9
+    hp: 22
+    attacks: "Slam (+3 to hit, 1d6+1 Bludgeoning; ผู้โดนต้องทอย CON Save DC 10+T เมื่อหมอกฟุ้ง)"
+    notes: "พบในสุสานใต้โบสถ์แสงจาง [R2]"
+
+  - name: "Kaelen, The Fallen Wick (บอส Act I)"
+    cr: "1"
     ac: 12
-    attack: "มีดสั้นพิธีกรรม (+3 to hit, ดาเมจ 1d4+1) หรือ คาถาเงา (+4 to hit, ดาเมจ 1d8)"
-    behavior: "พยายามปกป้องแท่นพิธีและเรียกกำลังเสริมหาก HP เหลือต่ำกว่าครึ่ง"
+    hp: 32
+    attacks: "Sacred Flame (DEX Save DC 12, 1d8 Radiant), Mace (+2 to hit, 1d6 Bludgeoning)"
+    notes: "สู้ร่วมกับ Shadow 1 ตัวในห้อง [R6] สามารถโน้มน้าวให้หยุดได้ด้วย Persuasion DC 14"
+
+  - name: "ผู้พิทักษ์เกราะกระดูกทองเหลือง (The Brass Sentinel — มินิบอส Act III)"
+    cr: "3"
+    ac: 16
+    hp: 75
+    speed: "30 ft."
+    traits:
+      - "Reflective Carapace: เมื่อโดนเวทแสงหรือไฟระยะไกล ทอย 1d6 ถ้าออก 5-6 เวทสะท้อนกลับใส่ผู้ร่าย"
+    attacks:
+      - "Multiattack: หอกทองเหลือง 2 ครั้ง (+5 to hit, 1d8+3 Piercing)"
+      - "Blinding Flare (Recharge 5-6): แสงจ้ารัศมี 15 ฟุต CON Save DC 13 พลาดรับ 2d6 Radiant และติด Blinded 1 เทิร์น"
+
+  - name: "มหาปุโรหิตอาร์คัส (High Prelate Arkas — บอส Act IV เฟส 1)"
+    cr: "4"
+    ac: 15
+    hp: 68
+    attacks: "เวทแสงบิดเบี้ยว (Guiding Bolt / Radiant Lance +6 to hit, 2d8 Radiant), คทาสุริยัน (+4 to hit, 1d8+2)"
+    notes: "ไม่ว่าอาร์คัสจะแพ้หรือยอมแพ้ ผนึกจะแตกร้าวและเข้าสู่เฟส 2 ทันที"
+
+  - name: "เสียงสะท้อนแห่งวาเอล'คอร์ (Echo of Vael'Kor — บอส Act IV เฟส 2)"
+    cr: "5"
+    ac: 15
+    hp: 110
+    speed: "30 ft. (Hover)"
+    resistances: "Necrotic, Cold, Piercing/Slashing จากอาวุธที่ไม่ใช่เวทมนตร์"
+    vulnerabilities: "Radiant (เฉพาะเมื่อไฟในเสาสุริยันของห้องยังสว่างอยู่)"
+    attacks:
+      - "Shadow Tendril (2 ครั้ง): +6 to hit, ระยะ 15 ฟุต, 2d6+3 Necrotic (ถ้าเป้าหมายมี Ash-Taint >= 2 โดนเพิ่ม +1d4)"
+      - "Whisper of Slumber (Recharge 5-6): รัศมี 30 ฟุต WIS Save DC 14 พลาดติด Slowed/Frightened 1 เทิร์น และได้ +1 Ash-Taint"
+    lair_actions:
+      - "ดับตะเกียง (Initiative 20): ลมสีดำสุ่มดับแสงตะเกียงปาร์ตี้ 1 ดวง"
+      - "กระจกร้าว (Initiative 20): เรียก Shadow Clone (HP 1) 2 ตัวตามมุมห้อง"
+
+mist_encounters_1d8:
+  1: "เสียงร้องเรียกจากความมืด: ได้ยินเสียงคนรักหรือคนรู้จักเรียกชื่อจากในหมอก (WIS Save DC 12 พลาดเดินออกนอกรัศมีตะเกียง)"
+  2: "เสียงร้องเรียกจากความมืด: ได้ยินเสียงคนรักหรือคนรู้จักเรียกชื่อจากในหมอก (WIS Save DC 12 พลาดเดินออกนอกรัศมีตะเกียง)"
+  3: "ฝูงผู้หิวแสง (Moth-Swarm): แมลงเถ้าถ่านพุ่งเข้าหาตะเกียง ลดเวลาการใช้งานน้ำมันลง 2 ชม. หากไม่ปัดป้อง"
+  4: "เศษเงาพเนจร: พบ Shadow 1-2 ตัวซุ่มโจมตีจากมุมอับ"
+  5: "พ่อค้าโคมไฟพเนจร: ชายชราสวมหมวกปีกกว้างขายขวดน้ำมันราคาแพง หรือแลกเปลี่ยนข่าวลือลึกลับ"
+  6: "เสาหินที่ยังอุ่น: ซากเสาสุริยันเก่าแก่ที่ยังมีความร้อน พัก Short Rest ฟื้นฟูได้เต็มที่โดยไม่เสียน้ำมัน"
+  7: "รอยเท้าของตัวเอง: พบซากศพนักผจญภัยหน้าตาคล้ายสมาชิกปาร์ตี้หนึ่งคน (ได้ยาฮีล 1 ขวด)"
+  8: "หยาดแสงตกค้าง: ค้นพบคริสตัลสีทองขนาดเล็ก ลดค่า Ash-Taint ของผู้เก็บลง 1 ระดับ"
