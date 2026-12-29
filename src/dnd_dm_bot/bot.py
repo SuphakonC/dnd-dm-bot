@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
+from pathlib import Path
 
 import discord
 from discord import app_commands
@@ -273,13 +274,13 @@ class DnDDMBot(discord.Client):
                 )
                 await interaction.followup.send(embed=embed)
 
-        @self.tree.command(name="map", description="แสดงแผนที่ ASCII ของโลก เมืองหลัก หรือดันเจี้ยน")
+        @self.tree.command(name="map", description="แสดงแผนที่ภาพ (พร้อมคำอธิบายภาษาไทย) ของโลก เมืองหลัก หรือ Battlemap ดันเจี้ยน")
         @app_commands.describe(name="เลือกแผนที่ที่ต้องการดู")
         @app_commands.choices(
             name=[
                 app_commands.Choice(name="หุบเขาอาเอเธลวาร์น (Regional Map)", value="regional"),
                 app_commands.Choice(name="นครากระจกเงา (Mirrorgate City)", value="mirrorgate"),
-                app_commands.Choice(name="สุสานใต้โบสถ์แสงจาง (Act I Dungeon)", value="reliquary"),
+                app_commands.Choice(name="สุสานใต้โบสถ์แสงจาง (Act I Tactical Battlemap)", value="reliquary"),
             ]
         )
         async def map_cmd(interaction: discord.Interaction, name: str = "regional") -> None:
@@ -287,13 +288,51 @@ class DnDDMBot(discord.Client):
             if not map_data:
                 await interaction.response.send_message(f"⚠️ ไม่พบแผนที่ `{name}` ใน `content/maps.yaml`", ephemeral=True)
                 return
+
+            image_rel = map_data.get("image", "").strip()
+            image_path = Path(image_rel) if image_rel else None
+            if image_path and not image_path.is_absolute():
+                # Resolve relative to project root (parent of content_dir)
+                candidate = self.config.content_dir.resolve().parent / image_path
+                if candidate.exists():
+                    image_path = candidate
+
+            if image_path and image_path.exists():
+                embed = discord.Embed(
+                    title=map_data["title"],
+                    description=map_data["legend"].strip() if map_data["legend"] else None,
+                    color=discord.Color.dark_gold(),
+                )
+                file = discord.File(image_path, filename=image_path.name)
+                embed.set_image(url=f"attachment://{image_path.name}")
+                await interaction.response.send_message(embed=embed, file=file)
+            else:
+                embed = discord.Embed(
+                    title=map_data["title"],
+                    description=f"```text\n{map_data['ascii'].strip()}\n```",
+                    color=discord.Color.dark_gold(),
+                )
+                if map_data["legend"]:
+                    embed.add_field(name="📍 คำอธิบายสัญลักษณ์", value=map_data["legend"].strip(), inline=False)
+                await interaction.response.send_message(embed=embed)
+
+        @self.tree.command(name="char_hooks", description="ดูปมพื้นหลังตัวละคร Session 0 สำหรับผูกเรื่องกับ 3 ขั้วอำนาจ")
+        async def char_hooks(interaction: discord.Interaction) -> None:
+            hooks = self.content.session_0_hooks
+            if not hooks:
+                await interaction.response.send_message("ยังไม่มีปมตัวละครกำหนดไว้ใน `content/quests.yaml`", ephemeral=True)
+                return
             embed = discord.Embed(
-                title=map_data["title"],
-                description=f"```text\n{map_data['ascii'].strip()}\n```",
-                color=discord.Color.dark_gold(),
+                title="🎭 ปมพื้นหลังตัวละคร (Session 0 Hooks)",
+                description="เลือก 1 ปมแล้วใส่ลงช่อง `notes` ตอนใช้คำสั่ง `/char_create` เพื่อเชื่อมโยงกับเนื้อเรื่องแคมเปญได้เลยครับ",
+                color=discord.Color.purple(),
             )
-            if map_data["legend"]:
-                embed.add_field(name="📍 คำอธิบายสัญลักษณ์", value=map_data["legend"].strip(), inline=False)
+            for idx, h in enumerate(hooks, start=1):
+                embed.add_field(
+                    name=f"{idx}. {h['title']} ({h['faction_link']})",
+                    value=h["description"],
+                    inline=False,
+                )
             await interaction.response.send_message(embed=embed)
 
         @self.tree.command(name="char_create", description="สร้างหรือแก้ไขตัวละครของคุณในห้องนี้")

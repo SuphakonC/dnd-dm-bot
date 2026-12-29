@@ -50,6 +50,20 @@ class GameContent:
         names = [str(f["name"]) for f in factions if isinstance(f, dict) and f.get("name")]
         return names or ["ภาคีผู้เฝ้าสุริยัน", "สหภาพโคมไฟ", "กลุ่มผู้กระซิบในกระจก"]
 
+    @property
+    def session_0_hooks(self) -> list[dict[str, str]]:
+        hooks = self.quests.get("session_0_hooks") or []
+        return [
+            {
+                "id": str(h.get("id") or ""),
+                "title": str(h.get("title") or ""),
+                "faction_link": str(h.get("faction_link") or ""),
+                "description": str(h.get("description") or ""),
+            }
+            for h in hooks
+            if isinstance(h, dict)
+        ]
+
     def get_map(self, map_key: str) -> dict[str, str] | None:
         all_maps = self.maps.get("maps") or {}
         entry = all_maps.get(map_key)
@@ -57,6 +71,7 @@ class GameContent:
             return None
         return {
             "title": str(entry.get("title") or map_key),
+            "image": str(entry.get("image") or ""),
             "legend": str(entry.get("legend") or ""),
             "ascii": str(entry.get("ascii") or ""),
         }

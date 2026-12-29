@@ -1,4 +1,4 @@
-"""Tests for loading Aethel-Varn campaign content and ASCII maps from content/."""
+"""Tests for loading Aethel-Varn campaign content, Session 0 hooks, and map image assets."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from dnd_dm_bot.content_loader import load_game_content
 
 
 def test_load_aethel_varn_content_directory() -> None:
-    content_dir = Path(__file__).resolve().parent.parent / "content"
+    project_root = Path(__file__).resolve().parent.parent
+    content_dir = project_root / "content"
     content = load_game_content(content_dir)
 
     assert "สุริยันดับใต้หุบผาคริสตัล" in content.campaign_title
@@ -16,16 +17,20 @@ def test_load_aethel_varn_content_directory() -> None:
     assert "Act I" in content.starting_quest
     assert len(content.npcs.get("npcs", [])) >= 5
     assert len(content.quests.get("main_quests", [])) == 4
-    assert len(content.items_and_monsters.get("monsters", [])) >= 4
+    assert len(content.session_0_hooks) == 4
+    assert len(content.items_and_monsters.get("monsters", [])) >= 5
     assert len(content.faction_names) == 3
 
     for key in ("regional", "mirrorgate", "reliquary"):
         m = content.get_map(key)
         assert m is not None
         assert m["ascii"].strip()
+        assert m["image"].strip()
+        assert (project_root / m["image"]).exists()
 
     prompt = content.build_system_instruction()
     assert "update_eclipse_clock" in prompt
     assert "update_ash_taint" in prompt
     assert "ผู้เฒ่ามาลิน" in prompt
+    assert "Lesser Shadow" in prompt
     assert "Echo of Vael'Kor" in prompt
