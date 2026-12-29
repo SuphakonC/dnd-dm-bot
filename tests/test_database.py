@@ -72,9 +72,9 @@ def test_character_hp_gold_taint_and_inventory(tmp_path: Path) -> None:
     _, _, cleansed_t = db.update_character_ash_taint(2002, "อาริยะ", -1)
     assert cleansed_t == 4
 
-    # HP and Gold clamping
+    # Ash-Taint >= 2 reduces effective Max HP by level (14 - 1 = 13)
     _, old_hp, new_hp = db.update_character_hp(2002, "อาริยะ", -5)
-    assert (old_hp, new_hp) == (14, 9)
+    assert (old_hp, new_hp) == (13, 8)
     _, _, new_gold = db.update_character_gold(2002, "อาริยะ", -30)
     assert new_gold == 0
 

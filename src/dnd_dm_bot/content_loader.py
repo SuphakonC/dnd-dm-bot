@@ -1,4 +1,4 @@
-"""Loads editable game design & story files from content/ for the AI DM."""
+"""Loads editable game design, starter characters, leveling rules, and maps from content/."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ class GameContent:
     items_and_monsters: dict[str, Any]
     maps: dict[str, Any] = field(default_factory=dict)
     contingencies: dict[str, Any] = field(default_factory=dict)
+    starter_characters_data: dict[str, Any] = field(default_factory=dict)
+    leveling: dict[str, Any] = field(default_factory=dict)
 
     @property
     def campaign_title(self) -> str:
@@ -65,6 +67,56 @@ class GameContent:
             if isinstance(h, dict)
         ]
 
+    @property
+    def starter_characters(self) -> list[dict[str, Any]]:
+        chars = self.starter_characters_data.get("characters") or []
+        return [c for c in chars if isinstance(c, dict)]
+
+    def get_starter_character(self, preset_id: str) -> dict[str, Any] | None:
+        key = preset_id.strip().lower()
+        for c in self.starter_characters:
+            if str(c.get("id", "")).lower() == key:
+                return c
+        return None
+
+    @property
+    def max_level(self) -> int:
+        return int(self.leveling.get("max_level") or 5)
+
+    def xp_threshold(self, level: int) -> int:
+        thresholds = self.leveling.get("xp_thresholds") or {1: 0, 2: 300, 3: 900, 4: 2700, 5: 6500}
+        return int(thresholds.get(level, thresholds.get(str(level), 0)))
+
+    def proficiency_bonus(self, level: int) -> int:
+        bonuses = self.leveling.get("proficiency_bonus") or {1: 2, 2: 2, 3: 2, 4: 2, 5: 3}
+        return int(bonuses.get(level, bonuses.get(str(level), 2 + (max(1, level) - 1) // 4)))
+
+    def level_rewards(self, level: int) -> tuple[int, int]:
+        rewards = self.leveling.get("level_rewards") or {}
+        entry = rewards.get(level, rewards.get(str(level), {})) or {}
+        return int(entry.get("asi_points", 0)), int(entry.get("skill_points", 0))
+
+    @property
+    def skill_abilities(self) -> dict[str, str]:
+        mapping = self.leveling.get("skill_abilities") or {}
+        return {str(k): str(v) for k, v in mapping.items()}
+
+    def get_class_spec(self, char_class: str) -> dict[str, Any] | None:
+        classes = self.leveling.get("classes") or {}
+        target = char_class.strip().lower()
+        for name, spec in classes.items():
+            if str(name).lower() == target and isinstance(spec, dict):
+                return {"name": str(name), **spec}
+        return None
+
+    def features_for_class_level(self, char_class: str, level: int) -> list[str]:
+        spec = self.get_class_spec(char_class)
+        if not spec:
+            return []
+        by_lvl = spec.get("features_by_level") or {}
+        items = by_lvl.get(level, by_lvl.get(str(level), [])) or []
+        return [str(x) for x in items]
+
     def get_map(self, map_key: str) -> dict[str, str] | None:
         all_maps = self.maps.get("maps") or {}
         entry = all_maps.get(map_key)
@@ -86,11 +138,12 @@ class GameContent:
             "คุณคือ Dungeon Master (DM) สำหรับเกม Tabletop RPG / D&D 5e บน Discord\n"
             "- ตอบเป็นภาษาไทยอย่างเป็นธรรมชาติ สนุก ชวนติดตาม และกระชับพอดีสำหรับอ่านใน Discord (ไม่เกิน 2-3 ย่อหน้าต่อเทิร์น)\n"
             "- ทุกครั้งที่ต้องทอยเต๋า (Skill Check, Attack Roll, Saving Throw, Damage, ตารางสุ่ม 1d8) **ต้องเรียกใช้ tool `roll_dice` เสมอ** ห้ามสุ่มตัวเลขในใจเอง\n"
-            "- เมื่อผู้เล่นบาดเจ็บ ฟื้นฟู ได้/เสียไอเทม ได้/เสียเงิน เปลี่ยนฉาก หรือมีการเปลี่ยนแปลงของระบบเฉพาะแคมเปญ "
-            "**ต้องเรียกใช้ tool ที่เกี่ยวข้องเสมอ** (`update_character_hp`, `add_item`, `remove_item`, `update_gold`, `set_scene`, "
+            "- เมื่อผู้เล่นบาดเจ็บ ฟื้นฟู ได้/เสียไอเทม ได้/เสียเงิน ได้ XP เปลี่ยนฉาก หรือมีการเปลี่ยนแปลงของระบบเฉพาะแคมเปญ "
+            "**ต้องเรียกใช้ tool ที่เกี่ยวข้องเสมอ** (`update_character_hp`, `add_item`, `remove_item`, `update_gold`, `award_xp`, `set_scene`, "
             "`update_eclipse_clock`, `update_ash_taint`, `update_lantern_hours`, `update_faction_reputation`)\n"
+            "- เมื่อปาร์ตี้ผ่านการต่อสู้หรือจบภารกิจ ให้เรียก `award_xp` มอบค่าประสบการณ์ (และบอกให้ผู้เล่นใช้ `/char_levelup` เมื่อ XP ถึงเกณฑ์หรือจบองก์)\n"
             "- ห้ามตัดสินใจแทนตัวละครของผู้เล่น จบแต่ละเทิร์นด้วยการเปิดโอกาสให้ผู้เล่นเลือกการกระทำต่อ (เสนอทางเลือก 2-3 ข้อ หรือถามว่าอยากทำอะไรต่อ)\n"
-            "- อ้างอิงข้อมูลโลก ตัวละคร NPC เควสต์ ไอเทม และมอนสเตอร์จากไฟล์เกมดีไซน์ด้านล่างอย่างเคร่งครัด และเก็บความลับ DM-only ไว้จนกว่าผู้เล่นจะค้นพบเอง"
+            "- อ้างอิงข้อมูลโลก ตัวละคร NPC เควสต์ ไอเทม มอนสเตอร์ และกฎ Fail-Forward จากไฟล์เกมดีไซน์ด้านล่างอย่างเคร่งครัด และเก็บความลับ DM-only ไว้จนกว่าผู้เล่นจะค้นพบเอง"
         )
 
         if self.dm_style.strip():
@@ -149,4 +202,6 @@ def load_game_content(content_dir: str | Path) -> GameContent:
         items_and_monsters=_read_yaml_safe(root / "items_and_monsters.yaml"),
         maps=_read_yaml_safe(root / "maps.yaml"),
         contingencies=_read_yaml_safe(root / "dm_contingencies.yaml"),
+        starter_characters_data=_read_yaml_safe(root / "starter_characters.yaml"),
+        leveling=_read_yaml_safe(root / "leveling.yaml"),
     )

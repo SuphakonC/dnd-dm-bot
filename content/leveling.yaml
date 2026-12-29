@@ -1,0 +1,143 @@
+# ==========================================================
+# ระบบเลเวลอัปและการอัปสกิล (D&D 5e Level 1 -> Level 5)
+# รองรับทั้งแบบสะสม XP และ Milestone ตามองก์ของแคมเปญ
+# ==========================================================
+
+max_level: 5
+
+# เกณฑ์ XP สะสมของ D&D 5e (หรือใช้ Milestone: จบ Act I->Lv2, Act II->Lv3, Act III->Lv4, กลาง Act IV->Lv5)
+xp_thresholds:
+  1: 0
+  2: 300
+  3: 900
+  4: 2700
+  5: 6500
+
+proficiency_bonus:
+  1: 2
+  2: 2
+  3: 2
+  4: 2
+  5: 3
+
+# แต้มอัปเกรดที่ได้รับเมื่อถึงเลเวลนั้นๆ
+level_rewards:
+  2:
+    asi_points: 0
+    skill_points: 0
+  3:
+    asi_points: 0
+    skill_points: 1   # โบนัสแคมเปญ: ฝึกทักษะใหม่ 1 อย่างตอนเลือกสายเฉพาะทาง (Subclass)
+  4:
+    asi_points: 2     # D&D 5e ASI: +2 หนึ่งค่าพลัง หรือ +1 สองค่าพลัง (สูงสุด 20)
+    skill_points: 0
+  5:
+    asi_points: 0
+    skill_points: 1   # โบนัสแคมเปญช่วงไคลแมกซ์: เชี่ยวชาญทักษะเพิ่มอีก 1 อย่าง
+
+# แผนที่ทักษะ D&D 5e ทั้ง 18 ทักษะ -> ค่าพลังหลักที่ใช้คำนวณโบนัส
+skill_abilities:
+  Athletics: "STR"
+  Acrobatics: "DEX"
+  Sleight of Hand: "DEX"
+  Stealth: "DEX"
+  Arcana: "INT"
+  History: "INT"
+  Investigation: "INT"
+  Nature: "INT"
+  Religion: "INT"
+  Animal Handling: "WIS"
+  Insight: "WIS"
+  Medicine: "WIS"
+  Perception: "WIS"
+  Survival: "WIS"
+  Deception: "CHA"
+  Intimidation: "CHA"
+  Performance: "CHA"
+  Persuasion: "CHA"
+
+# ข้อมูลพื้นฐานของทั้ง 7 อาชีพ (Hit Die, ค่าพลังแนะนำ และสกิลที่ปลดล็อกตามเลเวล 2-5)
+classes:
+  Paladin:
+    hit_die: 10
+    default_ac: 16
+    default_stats: {STR: 15, DEX: 10, CON: 14, INT: 8, WIS: 12, CHA: 14}
+    default_skills: ["Athletics", "Religion", "Insight", "Intimidation"]
+    features_by_level:
+      1: ["Divine Sense", "Lay on Hands (5 HP × เลเวล)"]
+      2: ["Divine Smite (เผาช่องเวทเพิ่ม +2d8 Radiant, +3d8 ต่อ Undead!)", "Fighting Style: Defense (+1 AC)", "Spellcasting Lv.1 (2 ช่อง/วัน)"]
+      3: ["Sacred Oath: Oath of Dawn (Channel Divinity: Sacred Weapon / Turn Undead)", "Divine Health (ภูมิคุ้มกันโรค)"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)"]
+      5: ["Extra Attack (โจมตี 2 ครั้งต่อเทิร์น)", "Spellcasting Lv.2 (4 ช่อง Lv.1, 2 ช่อง Lv.2: Lesser Restoration, Aid)"]
+
+  Rogue:
+    hit_die: 8
+    default_ac: 14
+    default_stats: {STR: 8, DEX: 15, CON: 12, INT: 14, WIS: 10, CHA: 13}
+    default_skills: ["Stealth", "Sleight of Hand", "Perception", "Investigation"]
+    features_by_level:
+      1: ["Sneak Attack (+1d6)", "Thieves' Tools Expertise"]
+      2: ["Cunning Action (ใช้ Bonus Action เพื่อ Dash / Disengage / Hide ได้ทุกเทิร์น)"]
+      3: ["Roguish Archetype: Shadow-Scout (Sneak Attack เพิ่มเป็น +2d6)", "Steady Aim (ได้ Advantage ยิง/แทงหากไม่เดิน)"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)"]
+      5: ["Uncanny Dodge (ใช้ Reaction ลดดาเมจที่โดนลงครึ่งหนึ่ง!)", "Sneak Attack เพิ่มเป็น +3d6"]
+
+  Wizard:
+    hit_die: 6
+    default_ac: 12
+    default_stats: {STR: 8, DEX: 14, CON: 12, INT: 15, WIS: 13, CHA: 10}
+    default_skills: ["Arcana", "History", "Investigation", "Insight"]
+    features_by_level:
+      1: ["Spellcasting Lv.1 (Fire Bolt, Light, Mage Armor, Magic Missile, Shield)", "Arcane Recovery"]
+      2: ["Arcane Tradition: School of Evocation (Sculpt Spells — ร่ายเวทวงกว้างไม่โดนเพื่อน)", "ช่องเวท Lv.1 เพิ่มเป็น 3 ช่อง"]
+      3: ["Spellcasting Lv.2 (2 ช่อง Lv.2: Misty Step, Scorching Ray, Web)"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)", "ปลดล็อก Cantrip เพิ่ม 1 ท่า"]
+      5: ["Spellcasting Lv.3 (2 ช่อง Lv.3: Fireball, Counterspell, Daylight — สุดโหดในหมอกเถ้า!)"]
+
+  Cleric:
+    hit_die: 8
+    default_ac: 16
+    default_stats: {STR: 12, DEX: 10, CON: 14, INT: 8, WIS: 15, CHA: 13}
+    default_skills: ["Medicine", "Religion", "Insight", "Persuasion"]
+    features_by_level:
+      1: ["Spellcasting Lv.1 (Sacred Flame, Cure Wounds, Guiding Bolt, Bless)", "Warding Flare"]
+      2: ["Channel Divinity: Radiance of the Dawn (ระเบิดแสง 30 ฟุต 2d10+Lv Radiant ล้างความมืดเวทมนตร์!) & Turn Undead"]
+      3: ["Spellcasting Lv.2 (2 ช่อง Lv.2: Spiritual Weapon, Lesser Restoration, Flaming Sphere)"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)"]
+      5: ["Spellcasting Lv.3 (2 ช่อง Lv.3: Daylight, Spirit Guardians, Revivify)", "Destroy Undead (CR 1/2 ลงไปสลายทันที)"]
+
+  Ranger:
+    hit_die: 10
+    default_ac: 14
+    default_stats: {STR: 10, DEX: 15, CON: 13, INT: 12, WIS: 14, CHA: 8}
+    default_skills: ["Survival", "Nature", "Perception", "Stealth"]
+    features_by_level:
+      1: ["Favored Enemy (Undead & Shadow)", "Natural Explorer (Ash-Mist Wilds)"]
+      2: ["Fighting Style: Archery (+2 Attack อาวุธยิงไกล)", "Spellcasting Lv.1 (Hunter's Mark +1d6, Cure Wounds, Goodberry)"]
+      3: ["Ranger Archetype: Gloom Stalker (เพิ่ม Initiative +WIS, เทิร์นแรกโจมตีเพิ่ม +1 ครั้งและ +1d8 ดาเมจ!)"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)"]
+      5: ["Extra Attack (โจมตี 2 ครั้งต่อเทิร์น)", "Spellcasting Lv.2 (Pass without Trace +10 Stealth ทั้งตี้!)"]
+
+  Barbarian:
+    hit_die: 12
+    default_ac: 14
+    default_stats: {STR: 15, DEX: 13, CON: 14, INT: 8, WIS: 12, CHA: 10}
+    default_skills: ["Athletics", "Intimidation", "Survival", "Perception"]
+    features_by_level:
+      1: ["Rage (2/วัน, +2 ดาเมจ & ต้านกายภาพ)", "Unarmored Defense"]
+      2: ["Reckless Attack (เลือกตีแบบ Advantage ได้ แต่ศัตรูตีกลับ Advantage)", "Danger Sense (Advantage DEX Save หลบกับดัก)"]
+      3: ["Primal Path: Bear Totem (ขณะ Rage ต้านดาเมจเกือบทุกธาตุรวม Necrotic/Fire!)", "Rage เพิ่มเป็น 3 ครั้ง/วัน"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)"]
+      5: ["Extra Attack (โจมตี 2 ครั้งต่อเทิร์น)", "Fast Movement (+10 ฟุต ความเร็วเคลื่อนที่)"]
+
+  Bard:
+    hit_die: 8
+    default_ac: 13
+    default_stats: {STR: 8, DEX: 14, CON: 12, INT: 12, WIS: 10, CHA: 15}
+    default_skills: ["Persuasion", "Performance", "Deception", "Insight"]
+    features_by_level:
+      1: ["Bardic Inspiration (d6)", "Spellcasting Lv.1 (Healing Word, Faerie Fire, Dissonant Whispers)"]
+      2: ["Jack of All Trades (+1 ทักษะทั้งหมดที่ไม่เชี่ยวชาญ)", "Song of Rest (ฮีลเพิ่ม +1d6 ตอน Short Rest ทั้งตี้)"]
+      3: ["Bard College: College of Lore (Cutting Words ลดแต้มทอยศัตรูด้วย Reaction)", "Expertise (2 ทักษะ ×2 Proficiency)", "Spellcasting Lv.2 (Invisibility, Hold Person)"]
+      4: ["Ability Score Improvement (+2 แต้มอัปค่าพลังผ่าน /char_upgrade)"]
+      5: ["Font of Inspiration (ฟื้น Bardic Inspiration ทุก Short Rest & เต๋าเพิ่มเป็น d8)", "Spellcasting Lv.3 (Hypnotic Pattern, Dispel Magic)"]

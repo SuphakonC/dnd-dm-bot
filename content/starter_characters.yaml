@@ -1,0 +1,248 @@
+# ==========================================================
+# ตัวละครเริ่มต้น 7 ตัว 7 สาย (Level 1 Pre-gen Party)
+# สำหรับแคมเปญ: สุริยันดับใต้หุบผาคริสตัล (The Shattered Sun of Aethel-Varn)
+# ใช้ค่าพลัง D&D 5e Standard Array (15,14,13,12,10,8) + โบนัสเผ่าพันธุ์
+# แก้ไขได้ตลอด แล้วพิมพ์ /dm_reload ใน Discord
+# ==========================================================
+
+characters:
+  - id: "seraphine_paladin"
+    name: "เซราฟิน (Seraphine)"
+    role_tag: "แทงก์สายแสง / แนวหน้า"
+    race: "Human"
+    char_class: "Paladin"
+    hit_die: 10
+    max_hp: 12
+    ac: 16
+    gold: 15
+    stats:
+      STR: 16
+      DEX: 10
+      CON: 14
+      INT: 8
+      WIS: 12
+      CHA: 14
+    skills:
+      - "Athletics"
+      - "Intimidation"
+      - "Religion"
+      - "Insight"
+    features:
+      - "Divine Sense (ตรวจจับ Undead/Fiend ระยะ 60 ฟุต, 3 ครั้ง/Long Rest)"
+      - "Lay on Hands (พูลฮีล 5 HP × เลเวล, ใช้ 5 HP ล้างพิษ/โรคได้)"
+    inventory:
+      "ดาบยาว (Longsword 1d8)": 1
+      "เกราะโซ่ (Chain Mail AC 16)": 1
+      "ตราสัญลักษณ์สุริยันแตก": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
+    notes: "อดีตศิษย์ภาคีผู้เฝ้าสุริยัน (Ex-Warden) ที่หนีออกมาเพราะรับคำสั่งทอดทิ้งหมู่บ้านชายขอบไม่ได้ รู้จักกัปตันเวสเปราเป็นการส่วนตัว"
+
+  - id: "kael_rogue"
+    name: "คาเอล (Kael)"
+    role_tag: "ลอบเร้น / ปลดกับดัก / ดาเมจเดี่ยว"
+    race: "Tiefling"
+    char_class: "Rogue"
+    hit_die: 8
+    max_hp: 9
+    ac: 14
+    gold: 20
+    stats:
+      STR: 8
+      DEX: 16
+      CON: 12
+      INT: 14
+      WIS: 10
+      CHA: 14
+    skills:
+      - "Stealth"
+      - "Sleight of Hand"
+      - "Perception"
+      - "Deception"
+      - "Investigation"
+    features:
+      - "Sneak Attack (+1d6 ดาเมจเมื่อได้ Advantage หรือมีเพื่อนประชิดศัตรู)"
+      - "Thieves' Tools Expertise (บวก 2 เท่า Proficiency ตอนสะเดาะกลอน/ปลดกับดัก)"
+      - "Hellish Resistance (ต้านทานดาเมจไฟครึ่งหนึ่ง)"
+    inventory:
+      "ดาบเรเปียร์ (Rapier 1d8)": 1
+      "มีดสั้น (Dagger 1d4)": 2
+      "ชุดเครื่องมือสะเดาะกลอน (Thieves' Tools)": 1
+      "เกราะหนัง (Leather Armor)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 2
+      "เสบียงเดินทาง": 3
+    notes: "คนส่งน้ำมันของสหภาพโคมไฟ (Lantern Courier) ติดหนี้บุญคุณ 'โคริน ช่างแสง' ถูกส่งมาสืบความผิดปกติที่หมู่บ้านด่านโคมดับ"
+
+  - id: "elara_wizard"
+    name: "เอลาร่า (Elara)"
+    role_tag: "จอมเวทควบคุมสนาม / ไขปริศนา"
+    race: "High Elf"
+    char_class: "Wizard"
+    hit_die: 6
+    max_hp: 7
+    ac: 12
+    gold: 15
+    stats:
+      STR: 8
+      DEX: 14
+      CON: 12
+      INT: 16
+      WIS: 13
+      CHA: 10
+    skills:
+      - "Arcana"
+      - "History"
+      - "Investigation"
+      - "Insight"
+    features:
+      - "Spellcasting Lv.1 (2 ช่อง/วัน: Mage Armor, Magic Missile, Shield, Detect Magic)"
+      - "Cantrips: Fire Bolt (1d10), Light (จุดแสงสำรอง!), Mage Hand"
+      - "Arcane Recovery (ฟื้นช่องเวท 1 ช่องเมื่อทำ Short Rest วันละครั้ง)"
+    inventory:
+      "ไม้เท้าเวท (Arcane Quarterstaff 1d6)": 1
+      "คัมภีร์เวท (Spellbook)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
+    notes: "ผู้เห็นฝันกระจกแตก (Touched by Glass) ฝันเห็นหอคอยศิลาขาวและเสียงกระซิบทุกคืน มุ่งมั่นค้นหาความจริงในหอสมุดกระจก [4]"
+
+  - id: "oren_cleric"
+    name: "บราเดอร์ โอเรน (Brother Oren)"
+    role_tag: "ซัพพอร์ต / ฮีล / ปราบ Undead"
+    race: "Hill Dwarf"
+    char_class: "Cleric"
+    hit_die: 8
+    max_hp: 11
+    ac: 16
+    gold: 15
+    stats:
+      STR: 12
+      DEX: 10
+      CON: 15
+      INT: 8
+      WIS: 16
+      CHA: 13
+    skills:
+      - "Medicine"
+      - "Religion"
+      - "Persuasion"
+      - "Perception"
+    features:
+      - "Spellcasting Lv.1 (2 ช่อง/วัน: Cure Wounds, Guiding Bolt, Bless, Burning Hands)"
+      - "Cantrips: Sacred Flame (1d8 Radiant), Guidance (+1d4 Skill), Light"
+      - "Warding Flare (ใช้ Reaction ทำให้ศัตรูที่โจมตีติด Disadvantage, 3 ครั้ง/วัน)"
+      - "Dwarven Toughness (+1 Max HP ทุกเลเวล)"
+    inventory:
+      "ค้อนศึก (Warhammer 1d8)": 1
+      "โล่สลักลายตะวัน (+2 AC)": 1
+      "เกราะเกล็ด (Scale Mail)": 1
+      "ชุดปฐมพยาบาล (Healer's Kit)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
+    notes: "หมอแสงประจำหมู่บ้านด่านโคมดับ (Child of Wick-End) เติบโตมาใต้การดูแลของผู้เฒ่ามาลิน สาบานจะปกป้องชาวบ้านจากหมอกเถ้า"
+
+  - id: "thorn_ranger"
+    name: "ธอร์น (Thorn)"
+    role_tag: "ยิงไกล / นำทางในหมอก / เอาชีวิตรอด"
+    race: "Wood Elf"
+    char_class: "Ranger"
+    hit_die: 10
+    max_hp: 11
+    ac: 14
+    gold: 15
+    stats:
+      STR: 10
+      DEX: 16
+      CON: 13
+      INT: 12
+      WIS: 15
+      CHA: 8
+    skills:
+      - "Survival"
+      - "Nature"
+      - "Perception"
+      - "Stealth"
+    features:
+      - "Favored Enemy: Undead & Shadow (ได้ Advantage แกะรอยและรู้จุดอ่อน)"
+      - "Natural Explorer: Ash-Mist Wilds (นำทางในป่าหมอกไม่หลง หาสมุนไพรเก่งขึ้น)"
+      - "Mask of the Wild (ซ่อนตัวในหมอกเถ้าได้ง่ายขึ้น)"
+    inventory:
+      "ธนูยาว (Longbow 1d8) + ลูกธนู 20 ดอก": 1
+      "ดาบสั้น (Shortsword 1d6)": 2
+      "เกราะหนัง (Leather Armor)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 2
+      "เสบียงเดินทาง": 4
+    notes: "พรานชายป่าหุบผาเพลิงที่เคยรอดชีวิตจากริมทะเลสาบเถ้า [E] รู้เส้นทางลัดและจุดอับสายตาในหมอกสีขี้เถ้าเป็นอย่างดี"
+
+  - id: "vargus_barbarian"
+    name: "วาร์กัส (Vargus)"
+    role_tag: "สายบู๊บ้าระห่ำ / อึด / CON สูงต้าน Ash-Taint"
+    race: "Half-Orc"
+    char_class: "Barbarian"
+    hit_die: 12
+    max_hp: 15
+    ac: 14
+    gold: 10
+    stats:
+      STR: 16
+      DEX: 13
+      CON: 16
+      INT: 8
+      WIS: 12
+      CHA: 10
+    skills:
+      - "Athletics"
+      - "Intimidation"
+      - "Survival"
+      - "Perception"
+    features:
+      - "Rage (2 ครั้ง/Long Rest: +2 ดาเมจระยะประชิด, ต้านดาเมจกายภาพครึ่งหนึ่ง, Advantage STR)"
+      - "Unarmored Defense (AC = 10 + DEX + CON โดยไม่ใส่เกราะ)"
+      - "Relentless Endurance (เมื่อ HP เหลือ 0 กลับมา 1 HP ได้ 1 ครั้ง/Long Rest)"
+    inventory:
+      "ขวานใหญ่ (Greataxe 1d12)": 1
+      "หอกซัด (Javelin 1d6)": 2
+      "พลั่วขุดเหมืองเก่า": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
+    notes: "อดีตคนงานเหมืองเหล็กเก่า [G] ที่รอดจากเหตุการณ์ปลุกชีพ Undead มีร่างกายกำยำต้านหมอกเถ้าได้ดีเยี่ยม และสาบานจะกลับไปล้างแค้นให้เพื่อนร่วมเหมือง"
+
+  - id: "lyraen_bard"
+    name: "ไลออนเนล (Lyraen)"
+    role_tag: "สายเจรจา 3 ฝ่าย / บัฟเพื่อน / สารพัดประโยชน์"
+    race: "Half-Elf"
+    char_class: "Bard"
+    hit_die: 8
+    max_hp: 9
+    ac: 13
+    gold: 25
+    stats:
+      STR: 8
+      DEX: 14
+      CON: 12
+      INT: 12
+      WIS: 10
+      CHA: 16
+    skills:
+      - "Persuasion"
+      - "Performance"
+      - "Deception"
+      - "Insight"
+      - "Arcana"
+    features:
+      - "Bardic Inspiration (มอบเต๋า d6 ให้เพื่อนบวก Check/Attack/Save ได้ 3 ครั้ง/วัน)"
+      - "Spellcasting Lv.1 (2 ช่อง/วัน: Healing Word, Dissonant Whispers, Faerie Fire, Charm Person)"
+      - "Cantrips: Vicious Mockery (1d4 Psychic + ศัตรูติด Disadvantage), Minor Illusion"
+    inventory:
+      "ดาบเรเปียร์ (Rapier 1d8)": 1
+      "พิณไม้จันทรา (Lute — สื่อเวท)": 1
+      "เกราะหนัง (Leather Armor)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
+    notes: "นักเล่านิทานพเนจรประจำโรงเตี๊ยมขี้เถ้าอุ่น [7] รู้จักข่าวลือและเส้นสายของทั้ง 3 ขั้วอำนาจ เหมาะมากสำหรับสายเจรจาการเมืองและฉากจบ Twilight Pact"

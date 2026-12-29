@@ -14,6 +14,7 @@ from .database import (
     CampaignState,
     Character,
     GameDatabase,
+    ability_modifier,
     ash_taint_info,
     eclipse_clock_info,
 )
@@ -189,21 +190,28 @@ class GeminiDMEngine:
 
         party_lines: list[str] = []
         if characters:
+            skill_map = self.content.skill_abilities
             for c in characters:
                 inv_text = ", ".join(f"{k} x{v}" for k, v in c.inventory.items()) or "ไม่มีไอเทม"
-                stats_text = " ".join(f"{k}:{v}" for k, v in c.stats.items())
+                pb = self.content.proficiency_bonus(c.level)
+                stats_text = " ".join(f"{k}:{v}({ability_modifier(v):+d})" for k, v in c.stats.items())
+                skills_text = ", ".join(
+                    f"{sk}({ability_modifier(c.stats.get(skill_map.get(sk, 'WIS'), 10)) + pb:+d})"
+                    for sk in c.skills
+                ) or "ไม่มี"
+                feats_text = "; ".join(c.features) or "ไม่มี"
                 taint_name, taint_gift, taint_curse = ash_taint_info(c.ash_taint)
                 taint_desc = (
                     f"Ash-Taint: {c.ash_taint}/5 ({taint_name}, CON Save DC {10 + c.ash_taint})"
                     + (f" [Gift: {taint_gift} | Curse: {taint_curse}]" if c.ash_taint > 0 else "")
                 )
                 party_lines.append(
-                    f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}) | "
-                    f"HP: {c.hp}/{c.max_hp} | AC: {c.ac} | Gold: {c.gold} GP | {taint_desc} | "
-                    f"Stats: [{stats_text}] | กระเป๋า: {inv_text}"
+                    f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}, XP:{c.xp}, PB:+{pb}) | "
+                    f"HP: {c.hp}/{c.effective_max_hp} | AC: {c.ac} | Gold: {c.gold} GP | {taint_desc} | "
+                    f"Stats: [{stats_text}] | Skills: [{skills_text}] | Features: [{feats_text}] | กระเป๋า: {inv_text}"
                 )
         else:
-            party_lines.append("- (ยังไม่มีใครสร้างตัวละครด้วย /char_create สามารถเล่นแบบฟรีสไตล์หรือชวนผู้เล่นสร้างตัวละครได้)")
+            party_lines.append("- (ยังไม่มีใครสร้างตัวละครด้วย /char_preset หรือ /char_create สามารถเล่นแบบฟรีสไตล์หรือชวนผู้เล่นเลือกตัวละครได้)")
 
         state_block = (
             "# สถานะปัจจุบันของแคมเปญ (ห้ามแต่งตัวเลขขัดจากนี้)\n"
@@ -399,6 +407,41 @@ class GeminiDMEngine:
             tool_events.append(f"🪙 **{char.name}** ทอง {old_gold} → **{new_gold} GP** ({sign_str}){note}")
             return {"ok": True, "name": char.name, "old_gold": old_gold, "gold": new_gold}
 
+        def tool_award_xp(target: str, xp_amount: int, reason: str = "") -> dict[str, Any]:
+            """มอบค่าประสบการณ์ (XP) ให้ตัวละครหรือทั้งปาร์ตี้ (ใส่ target='all' เพื่อแจกทั้งตี้)
+
+            Args:
+                target: 'all' สำหรับทั้งปาร์ตี้ หรือชื่อตัวละครเฉพาะคน
+                xp_amount: จำนวน XP ที่ได้รับ เช่น 150 หรือ 300
+                reason: เหตุผล เช่น 'ปราบ Kaelen และช่วยหมู่บ้านด่านโคมดับ'
+            """
+            try:
+                updated_list = self.db.award_xp(channel_id, target, int(xp_amount))
+            except KeyError as exc:
+                return {"ok": False, "error": str(exc)}
+            if not updated_list:
+                return {"ok": False, "error": "ยังไม่มีตัวละครในห้องนี้"}
+
+            note = f" ({reason})" if reason else ""
+            ready_names: list[str] = []
+            for char, old_xp, new_xp in updated_list:
+                next_lvl = char.level + 1
+                if next_lvl <= self.content.max_level and new_xp >= self.content.xp_threshold(next_lvl):
+                    ready_names.append(char.name)
+            if len(updated_list) > 1:
+                tool_events.append(f"⭐ ทั้งปาร์ตี้ได้รับ **+{xp_amount} XP**{note}")
+            else:
+                c, o_xp, n_xp = updated_list[0]
+                tool_events.append(f"⭐ **{c.name}** XP {o_xp} → **{n_xp}** (+{xp_amount}){note}")
+            if ready_names:
+                tool_events.append(f"🆙 พร้อมเลเวลอัปแล้ว: **{', '.join(ready_names)}** (ใช้คำสั่ง `/char_levelup`)")
+            return {
+                "ok": True,
+                "xp_awarded": int(xp_amount),
+                "ready_to_level_up": ready_names,
+                "characters": [{"name": c.name, "level": c.level, "xp": c.xp} for c, _, _ in updated_list],
+            }
+
         def tool_set_scene(
             location: str = "", mood: str = "", active_quest: str = ""
         ) -> dict[str, Any]:
@@ -463,6 +506,7 @@ class GeminiDMEngine:
         tool_add_item.__name__ = "add_item"
         tool_remove_item.__name__ = "remove_item"
         tool_update_gold.__name__ = "update_gold"
+        tool_award_xp.__name__ = "award_xp"
         tool_set_scene.__name__ = "set_scene"
         tool_get_party_status.__name__ = "get_party_status"
 
@@ -476,6 +520,7 @@ class GeminiDMEngine:
             tool_add_item,
             tool_remove_item,
             tool_update_gold,
+            tool_award_xp,
             tool_set_scene,
             tool_get_party_status,
         ]
