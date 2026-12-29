@@ -109,6 +109,19 @@ class GameContent:
                 return {"name": str(name), **spec}
         return None
 
+    def saving_throws_for_class(self, char_class: str) -> list[str]:
+        spec = self.get_class_spec(char_class)
+        if not spec:
+            return []
+        return [str(s).upper() for s in (spec.get("saving_throws") or [])]
+
+    def ac_bonus_for_class_level(self, char_class: str, level: int) -> int:
+        spec = self.get_class_spec(char_class)
+        if not spec:
+            return 0
+        bonuses = spec.get("ac_bonus_by_level") or {}
+        return int(bonuses.get(level, bonuses.get(str(level), 0)))
+
     def features_for_class_level(self, char_class: str, level: int) -> list[str]:
         spec = self.get_class_spec(char_class)
         if not spec:
@@ -116,6 +129,10 @@ class GameContent:
         by_lvl = spec.get("features_by_level") or {}
         items = by_lvl.get(level, by_lvl.get(str(level), [])) or []
         return [str(x) for x in items]
+
+    def mist_encounter(self, roll_value: int) -> str:
+        table = self.items_and_monsters.get("mist_encounters_1d8") or {}
+        return str(table.get(roll_value, table.get(str(roll_value), "หมอกพัดผ่านอย่างเงียบสงัด")))
 
     def get_map(self, map_key: str) -> dict[str, str] | None:
         all_maps = self.maps.get("maps") or {}
@@ -126,11 +143,12 @@ class GameContent:
             "title": str(entry.get("title") or map_key),
             "image": str(entry.get("image") or ""),
             "legend": str(entry.get("legend") or ""),
+            "grid_coordinates": str(entry.get("grid_coordinates") or ""),
             "ascii": str(entry.get("ascii") or ""),
         }
 
     def build_system_instruction(self) -> str:
-        """Assemble the master system prompt from all designer files."""
+        """Assemble the master system prompt from all designer files (including map coordinates)."""
         sections: list[str] = []
 
         sections.append(
@@ -138,12 +156,13 @@ class GameContent:
             "คุณคือ Dungeon Master (DM) สำหรับเกม Tabletop RPG / D&D 5e บน Discord\n"
             "- ตอบเป็นภาษาไทยอย่างเป็นธรรมชาติ สนุก ชวนติดตาม และกระชับพอดีสำหรับอ่านใน Discord (ไม่เกิน 2-3 ย่อหน้าต่อเทิร์น)\n"
             "- ทุกครั้งที่ต้องทอยเต๋า (Skill Check, Attack Roll, Saving Throw, Damage, ตารางสุ่ม 1d8) **ต้องเรียกใช้ tool `roll_dice` เสมอ** ห้ามสุ่มตัวเลขในใจเอง\n"
-            "- เมื่อผู้เล่นบาดเจ็บ ฟื้นฟู ได้/เสียไอเทม ได้/เสียเงิน ได้ XP เปลี่ยนฉาก หรือมีการเปลี่ยนแปลงของระบบเฉพาะแคมเปญ "
-            "**ต้องเรียกใช้ tool ที่เกี่ยวข้องเสมอ** (`update_character_hp`, `add_item`, `remove_item`, `update_gold`, `award_xp`, `set_scene`, "
-            "`update_eclipse_clock`, `update_ash_taint`, `update_lantern_hours`, `update_faction_reputation`)\n"
+            "- เมื่อผู้เล่นบาดเจ็บ ฟื้นฟู ได้/เสียไอเทม ได้/เสียเงิน ได้ XP เวลาผ่านไป ค้นพบเบาะแส เปลี่ยนฉาก หรือมีการเปลี่ยนแปลงของระบบเฉพาะแคมเปญ "
+            "**ต้องเรียกใช้ tool ที่เกี่ยวข้องเสมอ** (`update_character_hp`, `add_item`, `remove_item`, `update_gold`, `award_xp`, `advance_time`, "
+            "`add_clue`, `set_world_flag`, `set_scene`, `update_eclipse_clock`, `update_ash_taint`, `update_lantern_hours`, `update_faction_reputation`)\n"
             "- เมื่อปาร์ตี้ผ่านการต่อสู้หรือจบภารกิจ ให้เรียก `award_xp` มอบค่าประสบการณ์ (และบอกให้ผู้เล่นใช้ `/char_levelup` เมื่อ XP ถึงเกณฑ์หรือจบองก์)\n"
             "- ห้ามตัดสินใจแทนตัวละครของผู้เล่น จบแต่ละเทิร์นด้วยการเปิดโอกาสให้ผู้เล่นเลือกการกระทำต่อ (เสนอทางเลือก 2-3 ข้อ หรือถามว่าอยากทำอะไรต่อ)\n"
-            "- อ้างอิงข้อมูลโลก ตัวละคร NPC เควสต์ ไอเทม มอนสเตอร์ และกฎ Fail-Forward จากไฟล์เกมดีไซน์ด้านล่างอย่างเคร่งครัด และเก็บความลับ DM-only ไว้จนกว่าผู้เล่นจะค้นพบเอง"
+            "- นำปม/ประวัติตัวละคร (`ปม/ประวัติ`) ของแต่ละคนมาผูกเข้ากับบทสนทนา NPC และเหตุการณ์อย่างเป็นธรรมชาติ\n"
+            "- อ้างอิงพิกัดแผนที่ (เช่น ช่อง `C6`, `H11`) จากข้อมูลแผนที่ด้านล่างอย่างแม่นยำ และเก็บความลับ DM-only ไว้จนกว่าผู้เล่นจะค้นพบเอง"
         )
 
         if self.dm_style.strip():
@@ -152,6 +171,19 @@ class GameContent:
         if self.world:
             world_yaml = yaml.safe_dump(self.world, allow_unicode=True, sort_keys=False)
             sections.append(f"# ข้อมูลโลกและฉาก (World Lore)\n```yaml\n{world_yaml.strip()}\n```")
+
+        all_maps = self.maps.get("maps") or {}
+        if all_maps:
+            map_lines: list[str] = ["# ข้อมูลแผนที่และพิกัดกริด (Maps & Tactical Grid Coordinates)"]
+            for key, entry in all_maps.items():
+                if not isinstance(entry, dict):
+                    continue
+                map_lines.append(f"## แผนที่ `{key}`: {entry.get('title', key)}")
+                if entry.get("legend"):
+                    map_lines.append(str(entry["legend"]).strip())
+                if entry.get("grid_coordinates"):
+                    map_lines.append(str(entry["grid_coordinates"]).strip())
+            sections.append("\n\n".join(map_lines))
 
         if self.quests:
             quests_yaml = yaml.safe_dump(self.quests, allow_unicode=True, sort_keys=False)
@@ -164,7 +196,7 @@ class GameContent:
         if self.items_and_monsters:
             im_yaml = yaml.safe_dump(self.items_and_monsters, allow_unicode=True, sort_keys=False)
             sections.append(
-                f"# ไอเทมและมอนสเตอร์ (Items & Monsters)\n```yaml\n{im_yaml.strip()}\n```"
+                f"# ไอเทม ราคา และมอนสเตอร์ (Economy, Items & Monsters)\n```yaml\n{im_yaml.strip()}\n```"
             )
 
         if self.contingencies:

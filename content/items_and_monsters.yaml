@@ -1,37 +1,70 @@
 # ==========================================================
-# ไอเทม มอนสเตอร์ บอส และตารางเหตุการณ์ในหมอก (Items, Monsters & Encounters)
+# ไอเทม ตารางราคา มอนสเตอร์ บอส และตารางเหตุการณ์ในหมอก
 # ==========================================================
+
+economy_base_prices_gp:
+  note: "ราคาฐานในนครากระจกเงา (สหภาพโคมไฟ >= +2 ลด 50% | หากด่านโคมดับเสีย Sanctuary ราคา +50% | น้ำมันขาดตลาด Act II +25%)"
+  items:
+    "น้ำมันตะเกียงอำพัน (อยู่ได้ 6 ชม.)": 5
+    "ตะเกียงอำพัน (มาตรฐาน)": 10
+    "เสบียงเดินทาง (1 วัน)": 1
+    "ค่าที่พักโรงเตี๊ยมขี้เถ้าอุ่น (1 คืน)": 2
+    "โพชั่นฟื้นฟูพลังชีวิต (2d4+2 HP)": 25
+    "ชุดปฐมพยาบาล (Healer's Kit)": 5
+    "ยาหยาดสุริยัน (ลด Ash-Taint 1 ระดับ)": 40
+    "ค่าธรรมเนียมบ่อน้ำศิลาขาว (ล้าง Ash-Taint 1 ระดับ, ฟรีถ้าภาคีฯ >= +2)": 30
+    "อาวุธมาตรฐาน (ดาบ/ธนู/ขวาน)": 15
+    "เกราะหนัง / เกราะเกล็ด / เกราะโซ่": "10 / 50 / 75"
 
 items:
   - name: "น้ำมันตะเกียงอำพัน (Amber Lantern Oil)"
     rarity: "Common"
-    effect: "เติมแสงตะเกียงอำพันได้ 6 ชั่วโมง ป้องกันการทอย CON Save รับ Ash-Taint ในเขตหมอก"
+    price_gp: 5
+    effect: "เติมแสงตะเกียงอำพันได้ 6 ชั่วโมง ป้องกันการทอย CON Save รับ Ash-Taint ในเขตหมอก (ใช้ได้ผ่าน /use_item)"
+  - name: "โพชั่นฟื้นฟูพลังชีวิต (Potion of Healing)"
+    rarity: "Common"
+    price_gp: 25
+    effect: "ดื่มเพื่อฟื้นฟู HP 2d4+2 หน่วย (ใช้ได้ผ่าน /use_item)"
   - name: "ยาหยาดสุริยัน (Sun-Dew Elixir)"
     rarity: "Uncommon"
-    effect: "ดื่มเพื่อลดระดับ Ash-Taint ลง 1 ระดับทันที"
+    price_gp: 40
+    effect: "ดื่มเพื่อลดระดับ Ash-Taint ลง 1 ระดับทันที (ใช้ได้ผ่าน /use_item)"
   - name: "Sun-Touched Dagger"
     rarity: "Uncommon (พบในห้องลับ R4 สุสานใต้โบสถ์แสงจาง)"
+    price_gp: 150
     effect: "+1 Dagger เรืองแสงระยะ 10 ฟุตเมื่อมี Undead อยู่ใกล้"
   - name: "ตะเกียงกระจกอำพัน (Amber-Lens Lantern)"
     rarity: "Uncommon"
+    price_gp: 180
     effect: "วันละ 1 ครั้ง หมุนเลนส์เป็นโหมด Focusing Beam ระยะ 60 ฟุต เปิดเผย Invisible Creature และทำให้ Undead ในลำแสงติด Disadvantage 1 เทิร์น"
   - name: "เข็มกลัดผู้พิทักษ์รุ่งสาง (Brooch of the Pale Dawn)"
     rarity: "Uncommon (Attunement)"
+    price_gp: 250
     effect: "ได้ Advantage ในการทอย CON Save ต้าน Ash-Taint และปล่อยแสง Radiant ระเบิดรอบตัว 10 ฟุต (2d6 damage) ได้ 1 ครั้ง/Long Rest"
   - name: "กริชหักแห่งเงาสะท้อน (Shard of the Mirror-Bound)"
     rarity: "Rare (Attunement)"
+    price_gp: 400
     effect: "+1 Dagger เพิ่มดาเมจ +1d6 Necrotic หากผู้ใช้มี Ash-Taint >= 1 แต่ทุกครั้งที่ทอยได้ Nat 1 ผู้ใช้ได้รับ +1 Ash-Taint ทันที"
   - name: "แกนกระจกสุริยัน (Prism Core)"
     rarity: "Artifact / Quest Item (รางวัล Act III)"
+    price_gp: 0
     effect: "ใช้ปลดล็อกทางเข้าชั้นบนสุดของหอคอยศิลาขาว และใช้ซ่อมกรงขังในฉากจบ The True Dawn"
 
 monsters:
+  - name: "Skeleton (โครงกระดูกยามสุสาน)"
+    cr: "1/4"
+    ac: 13
+    hp: 13
+    vulnerabilities: "Bludgeoning"
+    attacks: "Shortsword (+4 to hit, 1d6+2 Piercing) หรือ Shortbow (+4 to hit, 1d6+2 Piercing)"
+    notes: "พบ 2 ตัวในห้อง [R2] สุสานใต้โบสถ์แสงจาง และในเหมืองเหล็กเก่า [G]"
+
   - name: "Ash-Husk (Zombie เถ้าถ่าน)"
     cr: "1/2"
     ac: 9
     hp: 22
     attacks: "Slam (+3 to hit, 1d6+1 Bludgeoning; เมื่อตายจะฟุ้งหมอกเถ้า 5 ฟุต ทุกคนใกล้เคียงทอย CON Save DC 10+T)"
-    notes: "พบในสุสานใต้โบสถ์แสงจาง [R2]"
+    notes: "พบในห้อง [R2] สุสานใต้โบสถ์แสงจาง และเหมืองเหล็กเก่า [G]"
 
   - name: "Lesser Shadow (เงาจาง — ปรับสมดุลสำหรับ Level 1)"
     cr: "1/4"
@@ -39,7 +72,37 @@ monsters:
     hp: 12
     vulnerabilities: "Radiant (และติด Disadvantage โจมตีเมื่ออยู่ในแสงตะเกียงอำพันจ้า)"
     attacks: "Ash-Touch (+4 to hit, 1d6+1 Necrotic; เป้าหมายทอย CON Save DC 10+T พลาดได้รับ +1 Ash-Taint แทน Strength Drain เพื่อไม่ให้ Lv.1 ตายทันที)"
-    notes: "สู้ร่วมกับ Kaelen ในห้อง [R6] และอาจปรากฏในตารางเหตุการณ์ในหมอกช่วง Act I"
+    notes: "สู้ร่วมกับ Kaelen ในห้อง [R6] และปรากฏในตารางเหตุการณ์หมอกช่วง Act I"
+
+  - name: "Shadow (เงามืดเต็มตัว — Act II+)"
+    cr: "1/2"
+    ac: 12
+    hp: 16
+    resistances: "Acid, Cold, Fire, Lightning, Thunder, อาวุธธรรมดา"
+    vulnerabilities: "Radiant"
+    attacks: "Strength Drain (+4 to hit, 2d6+2 Necrotic และลด STR 1d4 จนกว่าจะ Short/Long Rest; แพ้แสงจ้า)"
+    notes: "พบในป่าหุบผาเพลิง [F], เหมือง [G] และเหตุการณ์ในหมอกตั้งแต่ Act II ขึ้นไป"
+
+  - name: "Moth-Swarm (ฝูงแมลงเถ้าหิวแสง)"
+    cr: "1/4"
+    ac: 12
+    hp: 18
+    attacks: "Swarm Bite (+3 to hit, 1d6 Piercing และหากไม่ปัดป้องลดเวลาตะเกียงลง 2 ชม.)"
+    notes: "พบจากตารางเหตุการณ์ 1d8 ผลทอย 3"
+
+  - name: "Oil-Smuggler Thug (โจรปลอมน้ำมันโรงหลอม — สาย 2A)"
+    cr: "1/2"
+    ac: 11
+    hp: 26
+    attacks: "Multiattack: Mace 2 ครั้ง (+4 to hit, 1d6+2 Bludgeoning) หรือโยนขวดน้ำมันไฟ (DEX Save DC 12, 1d8 Fire)"
+    notes: "ลูกสมุนผู้เจือจางน้ำมันในโรงหลอม [6] นครากระจกเงา"
+
+  - name: "Sun-Warden Inquisitor (นักบวช/มือสังหารภาคีผู้เฝ้าสุริยัน)"
+    cr: "2"
+    ac: 15
+    hp: 42
+    attacks: "Multiattack: Sun-Spear 2 ครั้ง (+5 to hit, 1d8+2 Piercing + 1d4 Radiant) หรือ Sacred Flame (DC 13)"
+    notes: "ปรากฏเมื่อค่าความสัมพันธ์ภาคีฯ <= -2 หรือปะทะในเมืองช่วงกฎอัยการศึก"
 
   - name: "Kaelen, The Fallen Wick (บอส Act I)"
     cr: "1"
@@ -63,8 +126,15 @@ monsters:
     cr: "4"
     ac: 15
     hp: 68
-    attacks: "เวทแสงบิดเบี้ยว (Guiding Bolt / Radiant Lance +6 to hit, 2d8 Radiant), คทาสุริยัน (+4 to hit, 1d8+2)"
-    notes: "ไม่ว่าอาร์คัสจะแพ้หรือยอมแพ้ ผนึกจะแตกร้าวและเข้าสู่เฟส 2 ทันที"
+    attacks: "เวทแสงบิดเบี้ยว (Radiant Lance +6 to hit, 2d8 Radiant), คทาสุริยัน (+4 to hit, 1d8+2)"
+    notes: "โน้มน้าวให้หยุดได้ด้วย Persuasion DC 16 หากมีหลักฐาน [R3]/[R4]/[4]; ไม่ว่าผลเป็นอย่างไร ผนึกจะแตกร้าวเข้าเฟส 2"
+
+  - name: "Shadow Clone (ร่างเงากระจกร้าว — ลูกน้องบอส Act IV)"
+    cr: "0"
+    ac: 12
+    hp: 1
+    attacks: "Mirror Slash (+4 to hit, 1d6 Necrotic)"
+    notes: "ถูกเรียก 2 ตัวจาก Lair Action 'กระจกร้าว' ของ Echo of Vael'Kor เพื่อกดดันตำแหน่งปาร์ตี้"
 
   - name: "เสียงสะท้อนแห่งวาเอล'คอร์ (Echo of Vael'Kor — บอส Act IV เฟส 2)"
     cr: "5"
@@ -79,13 +149,14 @@ monsters:
     lair_actions:
       - "ดับตะเกียง (Initiative 20): ลมสีดำสุ่มดับแสงตะเกียงปาร์ตี้ 1 ดวง"
       - "กระจกร้าว (Initiative 20): เรียก Shadow Clone (HP 1) 2 ตัวตามมุมห้อง"
+    notes: "แท่นศิลาสุริยันกลางห้อง (สำหรับฉากจบ Age of Embers): AC 14, HP 60; ปรับ HP บอสตาม Eclipse Clock ใน dm_contingencies.yaml"
 
 mist_encounters_1d8:
   1: "เสียงร้องเรียกจากความมืด: ได้ยินเสียงคนรักหรือคนรู้จักเรียกชื่อจากในหมอก (WIS Save DC 12 พลาดเดินออกนอกรัศมีตะเกียง)"
   2: "เสียงร้องเรียกจากความมืด: ได้ยินเสียงคนรักหรือคนรู้จักเรียกชื่อจากในหมอก (WIS Save DC 12 พลาดเดินออกนอกรัศมีตะเกียง)"
   3: "ฝูงผู้หิวแสง (Moth-Swarm): แมลงเถ้าถ่านพุ่งเข้าหาตะเกียง ลดเวลาการใช้งานน้ำมันลง 2 ชม. หากไม่ปัดป้อง"
   4: "เศษเงาพเนจร: พบ Lesser Shadow 1-2 ตัว (หรือ Shadow ใน Act II+) ซุ่มโจมตีจากมุมอับ"
-  5: "พ่อค้าโคมไฟพเนจร: ชายชราสวมหมวกปีกกว้างขายขวดน้ำมันราคาแพง หรือแลกเปลี่ยนข่าวลือลึกลับ"
+  5: "พ่อค้าโคมไฟพเนจร: ชายชราสวมหมวกปีกกว้างขายขวดน้ำมันราคาแพง (10 GP) หรือแลกเปลี่ยนข่าวลือลึกลับ"
   6: "เสาหินที่ยังอุ่น: ซากเสาสุริยันเก่าแก่ที่ยังมีความร้อน พัก Short Rest ฟื้นฟูได้เต็มที่โดยไม่เสียน้ำมัน"
-  7: "รอยเท้าของตัวเอง: พบซากศพนักผจญภัยหน้าตาคล้ายสมาชิกปาร์ตี้หนึ่งคน (ได้ยาฮีล 1 ขวด)"
+  7: "รอยเท้าของตัวเอง: พบซากศพนักผจญภัยหน้าตาคล้ายสมาชิกปาร์ตี้หนึ่งคน (ได้โพชั่นฟื้นฟูพลังชีวิต 1 ขวด)"
   8: "หยาดแสงตกค้าง: ค้นพบคริสตัลสีทองขนาดเล็ก ลดค่า Ash-Taint ของผู้เก็บลง 1 ระดับ"

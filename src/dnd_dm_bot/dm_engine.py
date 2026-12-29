@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,6 +23,8 @@ from .dice import roll_dice
 
 logger = logging.getLogger(__name__)
 
+_TRANSIENT_MARKERS = ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "overloaded", "temporarily")
+
 
 @dataclass
 class DMTurnResult:
@@ -31,7 +34,7 @@ class DMTurnResult:
 
 
 class GeminiDMEngine:
-    """Orchestrates Gemini responses, D&D tool execution, and campaign memory."""
+    """Orchestrates Gemini responses, D&D tool execution, retry logic, and campaign memory."""
 
     def __init__(
         self,
@@ -41,12 +44,14 @@ class GeminiDMEngine:
         content: GameContent,
         max_recent_messages: int = 24,
         client: Any | None = None,
+        retry_delays: tuple[float, ...] = (1.5, 3.0),
     ) -> None:
         self.model = model
         self.db = db
         self.content = content
         self.max_recent_messages = max_recent_messages
         self.client = client if client is not None else genai.Client(api_key=api_key)
+        self.retry_delays = retry_delays
 
     def reload_content(self, new_content: GameContent) -> None:
         self.content = new_content
@@ -115,8 +120,7 @@ class GeminiDMEngine:
             f"บทสนทนาล่าสุด:\n{transcript}"
         )
 
-        response = self.client.models.generate_content(
-            model=self.model,
+        response = self._generate_with_retry(
             contents=prompt,
             config=types.GenerateContentConfig(temperature=0.2),
         )
@@ -129,6 +133,24 @@ class GeminiDMEngine:
 
     # ---------- Internal Execution ----------
 
+    def _generate_with_retry(self, contents: Any, config: types.GenerateContentConfig) -> Any:
+        attempts = len(self.retry_delays) + 1
+        for attempt in range(attempts):
+            try:
+                return self.client.models.generate_content(
+                    model=self.model,
+                    contents=contents,
+                    config=config,
+                )
+            except Exception as exc:
+                msg = str(exc)
+                is_transient = any(marker in msg for marker in _TRANSIENT_MARKERS)
+                if not is_transient or attempt >= len(self.retry_delays):
+                    raise
+                delay = self.retry_delays[attempt]
+                logger.warning("Transient Gemini error (%s); retrying in %.1fs...", msg, delay)
+                time.sleep(delay)
+
     def _run_dm_turn(
         self,
         channel_id: int,
@@ -136,9 +158,6 @@ class GeminiDMEngine:
         user_message: str,
         record_user_message: bool,
     ) -> DMTurnResult:
-        if record_user_message:
-            self.db.append_message(channel_id, role="user", speaker=speaker, content=user_message)
-
         campaign = self.db.get_campaign(channel_id)
         assert campaign is not None
         characters = self.db.list_characters(channel_id)
@@ -148,7 +167,9 @@ class GeminiDMEngine:
         tools = self._build_channel_tools(channel_id, tool_events)
 
         system_instruction = self._compose_turn_system_prompt(campaign, characters)
-        contents = self._build_contents(recent_messages, fallback_prompt=None if record_user_message else user_message)
+        # Keep the pending user turn in memory until Gemini succeeds (prevents duplicate DB messages on API error)
+        pending_text = f"[{speaker}]: {user_message}" if record_user_message else user_message
+        contents = self._build_contents(recent_messages, current_turn_text=pending_text)
 
         config = types.GenerateContentConfig(
             system_instruction=system_instruction,
@@ -156,16 +177,14 @@ class GeminiDMEngine:
             temperature=0.85,
         )
 
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=contents,
-            config=config,
-        )
+        response = self._generate_with_retry(contents=contents, config=config)
 
         narrative = (response.text or "").strip()
         if not narrative:
             narrative = "*(DM นิ่งคิดอยู่ครู่หนึ่ง... ลองพิมพ์การกระทำอีกครั้งได้เลยครับ)*"
 
+        if record_user_message:
+            self.db.append_message(channel_id, role="user", speaker=speaker, content=user_message)
         self.db.append_message(channel_id, role="model", speaker="DM", content=narrative)
         self.db.increment_turn(channel_id)
 
@@ -187,6 +206,12 @@ class GeminiDMEngine:
         factions_str = " | ".join(
             f"{name}: {score:+d}" for name, score in campaign.factions.items()
         )
+        clues_str = "\n".join(f"  - {c}" for c in campaign.clues) if campaign.clues else "  - (ยังไม่มีเบาะแสสำคัญ)"
+        flags_str = (
+            ", ".join(f"{k}={v}" for k, v in campaign.flags.items())
+            if campaign.flags
+            else "(ปกติ ยังไม่มีธงเหตุการณ์พิเศษ)"
+        )
 
         party_lines: list[str] = []
         if characters:
@@ -195,6 +220,9 @@ class GeminiDMEngine:
                 inv_text = ", ".join(f"{k} x{v}" for k, v in c.inventory.items()) or "ไม่มีไอเทม"
                 pb = self.content.proficiency_bonus(c.level)
                 stats_text = " ".join(f"{k}:{v}({ability_modifier(v):+d})" for k, v in c.stats.items())
+                saves_text = ", ".join(
+                    f"{st}({ability_modifier(c.stats.get(st, 10)) + pb:+d})" for st in c.saving_throws
+                ) or "ไม่มี"
                 skills_text = ", ".join(
                     f"{sk}({ability_modifier(c.stats.get(skill_map.get(sk, 'WIS'), 10)) + pb:+d})"
                     for sk in c.skills
@@ -205,23 +233,30 @@ class GeminiDMEngine:
                     f"Ash-Taint: {c.ash_taint}/5 ({taint_name}, CON Save DC {10 + c.ash_taint})"
                     + (f" [Gift: {taint_gift} | Curse: {taint_curse}]" if c.ash_taint > 0 else "")
                 )
+                notes_part = f" | ปม/ประวัติ: {c.notes}" if c.notes else ""
                 party_lines.append(
-                    f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}, XP:{c.xp}, PB:+{pb}) | "
-                    f"HP: {c.hp}/{c.effective_max_hp} | AC: {c.ac} | Gold: {c.gold} GP | {taint_desc} | "
-                    f"Stats: [{stats_text}] | Skills: [{skills_text}] | Features: [{feats_text}] | กระเป๋า: {inv_text}"
+                    f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}, XP:{c.xp}, PB:+{pb}, HitDice:{c.hit_dice_remaining}/{c.level}d{c.hit_die}) | "
+                    f"HP: {c.hp}/{c.effective_max_hp} (BaseMax:{c.max_hp}) | AC: {c.ac} | Gold: {c.gold} GP | {taint_desc} | "
+                    f"Stats: [{stats_text}] | Saves: [{saves_text}] | Skills: [{skills_text}] | Features: [{feats_text}] | "
+                    f"กระเป๋า: {inv_text}{notes_part}"
                 )
         else:
-            party_lines.append("- (ยังไม่มีใครสร้างตัวละครด้วย /char_preset หรือ /char_create สามารถเล่นแบบฟรีสไตล์หรือชวนผู้เล่นเลือกตัวละครได้)")
+            party_lines.append(
+                "- (ยังไม่มีใครสร้างตัวละครด้วย /char_preset หรือ /char_create สามารถเล่นแบบฟรีสไตล์หรือชวนผู้เล่นเลือกตัวละครได้)"
+            )
 
         state_block = (
             "# สถานะปัจจุบันของแคมเปญ (ห้ามแต่งตัวเลขขัดจากนี้)\n"
             f"- ชื่อแคมเปญ: {campaign.title}\n"
+            f"- วัน/เวลาในเกม: **วันที่ {campaign.day} เวลา {campaign.hour:02d}:00 น.**\n"
             f"- สถานที่ปัจจุบัน: {campaign.location}\n"
             f"- บรรยากาศ: {campaign.mood}\n"
             f"- เควสต์หลักที่ทำอยู่: {campaign.active_quest}\n"
             f"- นาฬิกาจันทรคราส (Eclipse Clock): **{campaign.eclipse_clock}/10** — {clock_label} ({clock_effect})\n"
-            f"- แสงตะเกียงอำพันคงเหลือ: **{campaign.lantern_hours} ชั่วโมง**\n"
+            f"- แสงตะเกียงอำพันคงเหลือ: **{campaign.lantern_hours} ชั่วโมง** (Long Rest ในหมอกสะสม: {campaign.mist_long_rests} ครั้ง)\n"
             f"- ความสัมพันธ์ 3 ขั้วอำนาจ (-3 ถึง +3): {factions_str}\n"
+            f"- สถานะโลก (World Flags): {flags_str}\n"
+            f"- เบาะแสที่ค้นพบแล้ว (Clues):\n{clues_str}\n"
             f"- เทิร์นที่: {campaign.turn_count}\n"
             f"- สรุปความจำก่อนหน้า:\n{campaign.summary or '(เพิ่งเริ่มต้นแคมเปญ)'}\n\n"
             "## สมาชิกปาร์ตี้\n" + "\n".join(party_lines)
@@ -230,16 +265,16 @@ class GeminiDMEngine:
 
     @staticmethod
     def _build_contents(
-        recent_messages: list[dict[str, Any]], fallback_prompt: str | None = None
+        recent_messages: list[dict[str, Any]], current_turn_text: str | None = None
     ) -> list[types.Content]:
         contents: list[types.Content] = []
         for msg in recent_messages:
             role = "model" if msg["role"] == "model" else "user"
             text = msg["content"] if role == "model" else f"[{msg['speaker']}]: {msg['content']}"
             contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
-        if fallback_prompt:
+        if current_turn_text:
             contents.append(
-                types.Content(role="user", parts=[types.Part.from_text(text=fallback_prompt)])
+                types.Content(role="user", parts=[types.Part.from_text(text=current_turn_text)])
             )
         return contents
 
@@ -250,13 +285,20 @@ class GeminiDMEngine:
             """ทอยลูกเต๋า D&D จริงด้วยโค้ด ใช้ทุกครั้งที่มี Skill Check, Attack, Saving Throw, Damage หรือสุ่มตาราง 1d8
 
             Args:
-                expression: สูตรลูกเต๋า เช่น '1d20+3', '2d20kh1', '2d6+2', '1d8'
+                expression: สูตรลูกเต๋า เช่น '1d20+3', '2d20kh1', '2d6+2', '1d8' (ห้ามใส่คำอธิบายปนในสูตร)
                 reason: เหตุผลการทอย เช่น 'CON Save ต้าน Ash-Taint' หรือ 'ดาเมจหอกทองเหลือง'
             """
-            result = roll_dice(expression)
+            try:
+                result = roll_dice(expression)
+            except ValueError as exc:
+                return {
+                    "ok": False,
+                    "error": str(exc),
+                    "hint": "ใช้เฉพาะสูตรลูกเต๋ามาตรฐาน เช่น '1d20+3', '2d20kh1', '2d6+2', '1d8'",
+                }
             label = f" ({reason})" if reason else ""
             tool_events.append(f"🎲 ทอยเต๋า{label}: {result.format_short()}")
-            return result.to_dict()
+            return {"ok": True, **result.to_dict()}
 
         def tool_update_character_hp(player_name: str, delta: int, reason: str = "") -> dict[str, Any]:
             """เพิ่มหรือลด HP ของตัวละครในปาร์ตี้ (ใส่ค่าติดลบเมื่อโดนดาเมจ ค่าบวกเมื่อฮีล)
@@ -272,8 +314,19 @@ class GeminiDMEngine:
                 return {"ok": False, "error": str(exc)}
             sign_str = f"+{delta}" if delta > 0 else str(delta)
             note = f" ({reason})" if reason else ""
-            tool_events.append(f"❤️ **{char.name}** HP {old_hp} → **{new_hp}/{char.max_hp}** ({sign_str}){note}")
-            return {"ok": True, "name": char.name, "old_hp": old_hp, "hp": new_hp, "max_hp": char.max_hp}
+            eff_max = char.effective_max_hp
+            taint_tag = f" [ลดจาก {char.max_hp} เพราะ Ash-Taint]" if eff_max < char.max_hp else ""
+            tool_events.append(
+                f"❤️ **{char.name}** HP {old_hp} → **{new_hp}/{eff_max}**{taint_tag} ({sign_str}){note}"
+            )
+            return {
+                "ok": True,
+                "name": char.name,
+                "old_hp": old_hp,
+                "hp": new_hp,
+                "effective_max_hp": eff_max,
+                "base_max_hp": char.max_hp,
+            }
 
         def tool_update_ash_taint(player_name: str, delta: int, reason: str = "") -> dict[str, Any]:
             """เพิ่มหรือลดค่ามลทินเถ้าถ่าน (Ash-Taint: 0-5) ของตัวละคร
@@ -301,6 +354,7 @@ class GeminiDMEngine:
                 "tier_name": taint_name,
                 "gift": gift,
                 "curse": curse,
+                "effective_max_hp": char.effective_max_hp,
                 "next_con_save_dc": 10 + new_t,
             }
 
@@ -357,6 +411,48 @@ class GeminiDMEngine:
             note = f" ({reason})" if reason else ""
             tool_events.append(f"⚖️ ชื่อเสียง **{resolved}**: {old_val:+d} → **{new_val:+d}** ({sign_str}){note}")
             return {"ok": True, "faction": resolved, "old_reputation": old_val, "reputation": new_val}
+
+        def tool_advance_time(hours: int, reason: str = "") -> dict[str, Any]:
+            """เลื่อนเวลาในเกมไปข้างหน้า (หน่วยเป็นชั่วโมง) เมื่อปาร์ตี้เดินทาง สำรวจ หรือพักผ่อน
+
+            Args:
+                hours: จำนวนชั่วโมงที่ผ่านไป (ค่าบวก)
+                reason: เหตุผล เช่น 'เดินทางจากด่านโคมดับไปสุสาน 2 ชม.'
+            """
+            old_d, old_h, new_d, new_h = self.db.advance_time(channel_id, int(hours))
+            note = f" ({reason})" if reason else ""
+            tool_events.append(
+                f"🕰️ เวลาในเกม: วันที่ {old_d} {old_h:02d}:00 → **วันที่ {new_d} {new_h:02d}:00** (+{hours} ชม.){note}"
+            )
+            return {"ok": True, "day": new_d, "hour": new_h}
+
+        def tool_add_clue(clue: str) -> dict[str, Any]:
+            """บันทึกเบาะแสหรือหลักฐานสำคัญที่ปาร์ตี้ค้นพบไว้แบบถาวร (ไม่หายตอนสรุปแชท)
+
+            Args:
+                clue: ข้อความเบาะแส เช่น 'จดหมายตราประทับภาคีฯ ใน [R3] สั่งปิดปากหมู่บ้านชายขอบ'
+            """
+            try:
+                clues, added = self.db.add_clue(channel_id, clue)
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+            if added:
+                tool_events.append(f"🔎 บันทึกเบาะแสใหม่: **{clue.strip()}**")
+            return {"ok": True, "added": added, "total_clues": len(clues)}
+
+        def tool_set_world_flag(flag_key: str, flag_value: str) -> dict[str, Any]:
+            """บันทึกสถานะสำคัญของโลกแคมเปญแบบถาวร (เช่น prism_core_status='cracked', wickend_sanctuary='lost')
+
+            Args:
+                flag_key: ชื่อคีย์สถานะ
+                flag_value: ค่าสถานะ
+            """
+            try:
+                flags = self.db.set_world_flag(channel_id, flag_key, flag_value)
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+            tool_events.append(f"🚩 อัปเดตสถานะโลก: `{flag_key}` = **{flag_value}**")
+            return {"ok": True, "flags": flags}
 
         def tool_add_item(player_name: str, item_name: str, quantity: int = 1) -> dict[str, Any]:
             """เพิ่มไอเทมเข้ากระเป๋าของตัวละคร
@@ -467,18 +563,22 @@ class GeminiDMEngine:
             }
 
         def tool_get_party_status() -> dict[str, Any]:
-            """ดึงสถานะล่าสุดของปาร์ตี้ Eclipse Clock ตะเกียง ชื่อเสียงฝ่าย และฉากปัจจุบันทั้งหมด"""
+            """ดึงสถานะล่าสุดของปาร์ตี้ เวลา Eclipse Clock ตะเกียง ชื่อเสียงฝ่าย เบาะแส และ World Flags ทั้งหมด"""
             camp = self.db.get_campaign(channel_id)
             chars = self.db.list_characters(channel_id)
             return {
                 "campaign": {
                     "title": camp.title if camp else "",
+                    "day": camp.day if camp else 1,
+                    "hour": camp.hour if camp else 20,
                     "location": camp.location if camp else "",
                     "mood": camp.mood if camp else "",
                     "active_quest": camp.active_quest if camp else "",
                     "eclipse_clock": camp.eclipse_clock if camp else 0,
                     "lantern_hours": camp.lantern_hours if camp else 0,
                     "factions": camp.factions if camp else {},
+                    "clues": camp.clues if camp else [],
+                    "flags": camp.flags if camp else {},
                 },
                 "characters": [
                     {
@@ -486,12 +586,17 @@ class GeminiDMEngine:
                         "race": c.race,
                         "class": c.char_class,
                         "level": c.level,
+                        "xp": c.xp,
                         "hp": c.hp,
-                        "max_hp": c.max_hp,
+                        "effective_max_hp": c.effective_max_hp,
+                        "base_max_hp": c.max_hp,
                         "ac": c.ac,
                         "gold": c.gold,
                         "ash_taint": c.ash_taint,
+                        "hit_dice_remaining": c.hit_dice_remaining,
+                        "saving_throws": c.saving_throws,
                         "inventory": c.inventory,
+                        "notes": c.notes,
                     }
                     for c in chars
                 ],
@@ -503,6 +608,9 @@ class GeminiDMEngine:
         tool_update_eclipse_clock.__name__ = "update_eclipse_clock"
         tool_update_lantern_hours.__name__ = "update_lantern_hours"
         tool_update_faction_reputation.__name__ = "update_faction_reputation"
+        tool_advance_time.__name__ = "advance_time"
+        tool_add_clue.__name__ = "add_clue"
+        tool_set_world_flag.__name__ = "set_world_flag"
         tool_add_item.__name__ = "add_item"
         tool_remove_item.__name__ = "remove_item"
         tool_update_gold.__name__ = "update_gold"
@@ -517,6 +625,9 @@ class GeminiDMEngine:
             tool_update_eclipse_clock,
             tool_update_lantern_hours,
             tool_update_faction_reputation,
+            tool_advance_time,
+            tool_add_clue,
+            tool_set_world_flag,
             tool_add_item,
             tool_remove_item,
             tool_update_gold,

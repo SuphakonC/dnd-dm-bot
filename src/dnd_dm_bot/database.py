@@ -1,8 +1,9 @@
-"""SQLite persistence layer for campaigns, characters, leveling/skills, custom mechanics, and turn history."""
+"""SQLite persistence layer for campaigns, characters, leveling/skills, custom mechanics, clues, flags, and time."""
 
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -16,7 +17,7 @@ DEFAULT_FACTIONS: dict[str, int] = {
 }
 
 ECLIPSE_STAGES: list[tuple[int, int, str, str]] = [
-    (0, 2, "รุ่งสางสลัว (Pale Dawn)", "ปกติ ตะเกียงอำพันใช้งานได้เต็มที่ 8 ชม."),
+    (0, 2, "รุ่งสางสลัว (Pale Dawn)", "ปกติ ตะเกียงอำพันใช้งานได้เต็มที่ (น้ำมัน 1 ขวด = 6 ชม.)"),
     (3, 5, "อัสดงคืบคลาน (Creeping Dusk)", "Darkvision ลดลงครึ่งหนึ่ง; Undead/Shadow ได้ +1 Attack"),
     (6, 8, "รัตติกาลอำมหิต (Bitter Night)", "ห้าม Long Rest นอก Sanctuary; การฮีลในที่มืดลดลงครึ่งหนึ่ง"),
     (9, 10, "มหาสุริยคราส (The Great Eclipse)", "แสงเมืองหลวงดับ เริ่มเหตุการณ์ Final Siege ทันที"),
@@ -55,6 +56,10 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _name_tokens(name: str) -> list[str]:
+    return [t for t in re.split(r"[\s()\[\],]+", name.strip().lower()) if t]
+
+
 @dataclass
 class CampaignState:
     channel_id: int
@@ -69,6 +74,11 @@ class CampaignState:
     eclipse_clock: int = 0
     lantern_hours: int = 6
     factions: dict[str, int] = field(default_factory=lambda: dict(DEFAULT_FACTIONS))
+    day: int = 1
+    hour: int = 20
+    mist_long_rests: int = 0
+    clues: list[str] = field(default_factory=list)
+    flags: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -90,8 +100,11 @@ class Character:
     ash_taint: int = 0
     xp: int = 0
     hit_die: int = 8
+    hit_dice_remaining: int = 1
+    saving_throws: list[str] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)
     features: list[str] = field(default_factory=list)
+    conditions: list[str] = field(default_factory=list)
     asi_points: int = 0
     skill_points: int = 0
 
@@ -133,6 +146,11 @@ class GameDatabase:
                     eclipse_clock INTEGER NOT NULL DEFAULT 0,
                     lantern_hours INTEGER NOT NULL DEFAULT 6,
                     factions_json TEXT NOT NULL DEFAULT '{}',
+                    day INTEGER NOT NULL DEFAULT 1,
+                    hour INTEGER NOT NULL DEFAULT 20,
+                    mist_long_rests INTEGER NOT NULL DEFAULT 0,
+                    clues_json TEXT NOT NULL DEFAULT '[]',
+                    flags_json TEXT NOT NULL DEFAULT '{}',
                     updated_at TEXT NOT NULL
                 );
 
@@ -146,14 +164,17 @@ class GameDatabase:
                     level INTEGER NOT NULL DEFAULT 1,
                     xp INTEGER NOT NULL DEFAULT 0,
                     hit_die INTEGER NOT NULL DEFAULT 8,
+                    hit_dice_remaining INTEGER NOT NULL DEFAULT 1,
                     hp INTEGER NOT NULL DEFAULT 12,
                     max_hp INTEGER NOT NULL DEFAULT 12,
                     ac INTEGER NOT NULL DEFAULT 12,
                     gold INTEGER NOT NULL DEFAULT 15,
                     ash_taint INTEGER NOT NULL DEFAULT 0,
                     stats_json TEXT NOT NULL DEFAULT '{}',
+                    saving_throws_json TEXT NOT NULL DEFAULT '[]',
                     skills_json TEXT NOT NULL DEFAULT '[]',
                     features_json TEXT NOT NULL DEFAULT '[]',
+                    conditions_json TEXT NOT NULL DEFAULT '[]',
                     asi_points INTEGER NOT NULL DEFAULT 0,
                     skill_points INTEGER NOT NULL DEFAULT 0,
                     inventory_json TEXT NOT NULL DEFAULT '{}',
@@ -180,24 +201,34 @@ class GameDatabase:
     @staticmethod
     def _migrate_columns(conn: sqlite3.Connection) -> None:
         camp_cols = {r["name"] for r in conn.execute("PRAGMA table_info(campaigns)").fetchall()}
-        if "eclipse_clock" not in camp_cols:
-            conn.execute("ALTER TABLE campaigns ADD COLUMN eclipse_clock INTEGER NOT NULL DEFAULT 0")
-        if "lantern_hours" not in camp_cols:
-            conn.execute("ALTER TABLE campaigns ADD COLUMN lantern_hours INTEGER NOT NULL DEFAULT 6")
-        if "factions_json" not in camp_cols:
-            conn.execute("ALTER TABLE campaigns ADD COLUMN factions_json TEXT NOT NULL DEFAULT '{}'")
+        camp_migrations = {
+            "eclipse_clock": "INTEGER NOT NULL DEFAULT 0",
+            "lantern_hours": "INTEGER NOT NULL DEFAULT 6",
+            "factions_json": "TEXT NOT NULL DEFAULT '{}'",
+            "day": "INTEGER NOT NULL DEFAULT 1",
+            "hour": "INTEGER NOT NULL DEFAULT 20",
+            "mist_long_rests": "INTEGER NOT NULL DEFAULT 0",
+            "clues_json": "TEXT NOT NULL DEFAULT '[]'",
+            "flags_json": "TEXT NOT NULL DEFAULT '{}'",
+        }
+        for col, definition in camp_migrations.items():
+            if col not in camp_cols:
+                conn.execute(f"ALTER TABLE campaigns ADD COLUMN {col} {definition}")
 
         char_cols = {r["name"] for r in conn.execute("PRAGMA table_info(characters)").fetchall()}
-        migrations = {
+        char_migrations = {
             "ash_taint": "INTEGER NOT NULL DEFAULT 0",
             "xp": "INTEGER NOT NULL DEFAULT 0",
             "hit_die": "INTEGER NOT NULL DEFAULT 8",
+            "hit_dice_remaining": "INTEGER NOT NULL DEFAULT 1",
+            "saving_throws_json": "TEXT NOT NULL DEFAULT '[]'",
             "skills_json": "TEXT NOT NULL DEFAULT '[]'",
             "features_json": "TEXT NOT NULL DEFAULT '[]'",
+            "conditions_json": "TEXT NOT NULL DEFAULT '[]'",
             "asi_points": "INTEGER NOT NULL DEFAULT 0",
             "skill_points": "INTEGER NOT NULL DEFAULT 0",
         }
-        for col, definition in migrations.items():
+        for col, definition in char_migrations.items():
             if col not in char_cols:
                 conn.execute(f"ALTER TABLE characters ADD COLUMN {col} {definition}")
 
@@ -239,7 +270,9 @@ class GameDatabase:
                     UPDATE campaigns
                     SET title = ?, location = ?, mood = ?, active_quest = ?,
                         summary = '', auto_listen = ?, turn_count = 0,
-                        eclipse_clock = 0, lantern_hours = 6, factions_json = ?, updated_at = ?
+                        eclipse_clock = 0, lantern_hours = 6, factions_json = ?,
+                        day = 1, hour = 20, mist_long_rests = 0,
+                        clues_json = '[]', flags_json = '{}', updated_at = ?
                     WHERE channel_id = ?
                     """,
                     (title, location, mood, active_quest, int(auto_listen), factions_json, now, channel_id),
@@ -250,9 +283,10 @@ class GameDatabase:
                     INSERT INTO campaigns (
                         channel_id, title, location, mood, active_quest,
                         summary, auto_listen, turn_count,
-                        eclipse_clock, lantern_hours, factions_json, updated_at
+                        eclipse_clock, lantern_hours, factions_json,
+                        day, hour, mist_long_rests, clues_json, flags_json, updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?, '', ?, 0, 0, 6, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, '', ?, 0, 0, 6, ?, 1, 20, 0, '[]', '{}', ?)
                     """,
                     (channel_id, title, location, mood, active_quest, int(auto_listen), factions_json, now),
                 )
@@ -304,6 +338,51 @@ class GameDatabase:
         updated = self.get_campaign(channel_id)
         assert updated is not None
         return updated
+
+    def advance_time(self, channel_id: int, hours: int) -> tuple[int, int, int, int]:
+        """Advance in-game day/hour clock. Returns (old_day, old_hour, new_day, new_hour)."""
+        campaign = self.ensure_campaign(channel_id)
+        delta_h = max(0, int(hours))
+        old_day, old_hour = campaign.day, campaign.hour
+        total_hours = old_hour + delta_h
+        new_day = old_day + (total_hours // 24)
+        new_hour = total_hours % 24
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE campaigns SET day = ?, hour = ?, updated_at = ? WHERE channel_id = ?",
+                (new_day, new_hour, _utc_now(), channel_id),
+            )
+        return old_day, old_hour, new_day, new_hour
+
+    def add_clue(self, channel_id: int, clue: str) -> tuple[list[str], bool]:
+        campaign = self.ensure_campaign(channel_id)
+        clean = clue.strip()
+        if not clean:
+            raise ValueError("ข้อความเบาะแสต้องไม่ว่าง")
+        clues = list(campaign.clues)
+        if clean in clues:
+            return clues, False
+        clues.append(clean)
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE campaigns SET clues_json = ?, updated_at = ? WHERE channel_id = ?",
+                (json.dumps(clues, ensure_ascii=False), _utc_now(), channel_id),
+            )
+        return clues, True
+
+    def set_world_flag(self, channel_id: int, key: str, value: str) -> dict[str, str]:
+        campaign = self.ensure_campaign(channel_id)
+        clean_key = key.strip()
+        if not clean_key:
+            raise ValueError("ชื่อ World Flag ต้องไม่ว่าง")
+        flags = dict(campaign.flags)
+        flags[clean_key] = str(value).strip()
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE campaigns SET flags_json = ?, updated_at = ? WHERE channel_id = ?",
+                (json.dumps(flags, ensure_ascii=False), _utc_now(), channel_id),
+            )
+        return flags
 
     def update_eclipse_clock(self, channel_id: int, delta: int) -> tuple[int, int]:
         campaign = self.ensure_campaign(channel_id)
@@ -369,6 +448,35 @@ class GameDatabase:
             )
         return resolved, old_val, new_val
 
+    def set_campaign_state_override(
+        self,
+        channel_id: int,
+        eclipse_clock: int | None = None,
+        lantern_hours: int | None = None,
+        location: str | None = None,
+        day: int | None = None,
+        hour: int | None = None,
+    ) -> CampaignState:
+        """Direct DM override for campaign state values."""
+        camp = self.ensure_campaign(channel_id)
+        new_clock = max(0, min(10, eclipse_clock)) if eclipse_clock is not None else camp.eclipse_clock
+        new_lantern = max(0, min(48, lantern_hours)) if lantern_hours is not None else camp.lantern_hours
+        new_loc = location.strip() if location and location.strip() else camp.location
+        new_day = max(1, day) if day is not None else camp.day
+        new_hour = max(0, min(23, hour)) if hour is not None else camp.hour
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE campaigns
+                SET eclipse_clock = ?, lantern_hours = ?, location = ?, day = ?, hour = ?, updated_at = ?
+                WHERE channel_id = ?
+                """,
+                (new_clock, new_lantern, new_loc, new_day, new_hour, _utc_now(), channel_id),
+            )
+        updated = self.get_campaign(channel_id)
+        assert updated is not None
+        return updated
+
     def set_auto_listen(self, channel_id: int, enabled: bool) -> CampaignState:
         self.ensure_campaign(channel_id)
         with self._connect() as conn:
@@ -398,6 +506,101 @@ class GameDatabase:
             ).fetchone()
         return int(row["turn_count"]) if row else 0
 
+    def undo_last_turn(self, channel_id: int) -> int:
+        """Remove the last model message and its preceding user message (if present). Returns removed count."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, role FROM messages WHERE channel_id = ? ORDER BY id DESC LIMIT 2",
+                (channel_id,),
+            ).fetchall()
+            if not rows:
+                return 0
+            to_delete: list[int] = [int(rows[0]["id"])]
+            if len(rows) == 2 and rows[0]["role"] == "model" and rows[1]["role"] == "user":
+                to_delete.append(int(rows[1]["id"]))
+            conn.executemany("DELETE FROM messages WHERE id = ?", [(mid,) for mid in to_delete])
+            conn.execute(
+                "UPDATE campaigns SET turn_count = MAX(0, turn_count - 1), updated_at = ? WHERE channel_id = ?",
+                (_utc_now(), channel_id),
+            )
+            return len(to_delete)
+
+    # ---------- Rest Mechanics ----------
+
+    def perform_short_rest(self, channel_id: int, user_id: int, heal_amount: int) -> tuple[Character, int, int]:
+        """Spend 1 Hit Die to heal during Short Rest. Returns (char, old_hp, new_hp)."""
+        char = self.get_character_by_user(channel_id, user_id)
+        if not char:
+            raise KeyError("ยังไม่มีตัวละครของคุณในห้องนี้")
+        if char.hit_dice_remaining < 1:
+            raise ValueError("Hit Dice ของคุณหมดแล้ว ต้องทำ Long Rest เพื่อฟื้นฟู Hit Dice ก่อนครับ")
+
+        old_hp = char.hp
+        new_hp = min(char.effective_max_hp, old_hp + max(1, int(heal_amount)))
+        new_hd = char.hit_dice_remaining - 1
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE characters SET hp = ?, hit_dice_remaining = ? WHERE id = ?",
+                (new_hp, new_hd, char.id),
+            )
+        updated = self.get_character_by_user(channel_id, user_id)
+        assert updated is not None
+        return updated, old_hp, new_hp
+
+    def perform_long_rest(self, channel_id: int, in_sanctuary: bool) -> dict[str, Any]:
+        """Execute party Long Rest enforcing Eclipse Clock 6-8 & Mist Long Rest rules."""
+        camp = self.ensure_campaign(channel_id)
+        if not in_sanctuary and camp.eclipse_clock >= 6:
+            raise ValueError(
+                f"ไม่สามารถทำ Long Rest นอกเขต Sanctuary ได้เมื่อ Eclipse Clock อยู่ที่ {camp.eclipse_clock}/10 (รัตติกาลอำมหิต+)"
+            )
+
+        chars = self.list_characters(channel_id)
+        clock_advanced = False
+        new_mist_rests = camp.mist_long_rests
+
+        with self._connect() as conn:
+            for c in chars:
+                if in_sanctuary:
+                    new_hp = c.effective_max_hp
+                    new_hd = min(c.level, c.hit_dice_remaining + max(1, c.level // 2))
+                else:
+                    # In Mist: prevents Exhaustion & recovers half Hit Dice, does NOT full heal
+                    new_hp = c.hp
+                    new_hd = min(c.level, c.hit_dice_remaining + max(1, c.level // 2))
+                conn.execute(
+                    "UPDATE characters SET hp = ?, hit_dice_remaining = ? WHERE id = ?",
+                    (new_hp, new_hd, c.id),
+                )
+
+            if not in_sanctuary:
+                new_mist_rests += 1
+                if new_mist_rests % 2 == 0:
+                    clock_advanced = True
+                    new_clock = min(10, camp.eclipse_clock + 1)
+                    conn.execute(
+                        "UPDATE campaigns SET eclipse_clock = ?, mist_long_rests = ?, updated_at = ? WHERE channel_id = ?",
+                        (new_clock, new_mist_rests, _utc_now(), channel_id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE campaigns SET mist_long_rests = ?, updated_at = ? WHERE channel_id = ?",
+                        (new_mist_rests, _utc_now(), channel_id),
+                    )
+
+        self.advance_time(channel_id, 8)
+        updated_camp = self.get_campaign(channel_id)
+        assert updated_camp is not None
+        return {
+            "in_sanctuary": in_sanctuary,
+            "party_count": len(chars),
+            "mist_long_rests": new_mist_rests,
+            "clock_advanced": clock_advanced,
+            "eclipse_clock": updated_camp.eclipse_clock,
+            "day": updated_camp.day,
+            "hour": updated_camp.hour,
+        }
+
     # ---------- Characters ----------
 
     def upsert_character(
@@ -412,6 +615,7 @@ class GameDatabase:
         gold: int = 15,
         hit_die: int = 8,
         stats: dict[str, int] | None = None,
+        saving_throws: list[str] | None = None,
         skills: list[str] | None = None,
         features: list[str] | None = None,
         inventory: dict[str, int] | None = None,
@@ -419,6 +623,7 @@ class GameDatabase:
     ) -> Character:
         self.ensure_campaign(channel_id)
         default_stats = stats or {"STR": 10, "DEX": 10, "CON": 10, "INT": 10, "WIS": 10, "CHA": 10}
+        default_saves = list(saving_throws or [])
         default_skills = list(skills or [])
         default_features = list(features or [])
         default_inv = (
@@ -430,11 +635,12 @@ class GameDatabase:
             conn.execute(
                 """
                 INSERT INTO characters (
-                    channel_id, user_id, name, race, char_class, level, xp, hit_die,
-                    hp, max_hp, ac, gold, ash_taint, stats_json, skills_json, features_json,
+                    channel_id, user_id, name, race, char_class, level, xp, hit_die, hit_dice_remaining,
+                    hp, max_hp, ac, gold, ash_taint, stats_json, saving_throws_json,
+                    skills_json, features_json, conditions_json,
                     asi_points, skill_points, inventory_json, notes
                 )
-                VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, 0, ?, ?)
+                VALUES (?, ?, ?, ?, ?, 1, 0, ?, 1, ?, ?, ?, ?, 0, ?, ?, ?, ?, '[]', 0, 0, ?, ?)
                 ON CONFLICT(channel_id, user_id) DO UPDATE SET
                     name = excluded.name,
                     race = excluded.race,
@@ -442,14 +648,17 @@ class GameDatabase:
                     level = 1,
                     xp = 0,
                     hit_die = excluded.hit_die,
+                    hit_dice_remaining = 1,
                     hp = excluded.hp,
                     max_hp = excluded.max_hp,
                     ac = excluded.ac,
                     gold = excluded.gold,
                     ash_taint = 0,
                     stats_json = excluded.stats_json,
+                    saving_throws_json = excluded.saving_throws_json,
                     skills_json = excluded.skills_json,
                     features_json = excluded.features_json,
+                    conditions_json = '[]',
                     asi_points = 0,
                     skill_points = 0,
                     inventory_json = excluded.inventory_json,
@@ -467,6 +676,7 @@ class GameDatabase:
                     int(ac),
                     int(gold),
                     json.dumps(default_stats, ensure_ascii=False),
+                    json.dumps(default_saves, ensure_ascii=False),
                     json.dumps(default_skills, ensure_ascii=False),
                     json.dumps(default_features, ensure_ascii=False),
                     json.dumps(default_inv, ensure_ascii=False),
@@ -486,13 +696,20 @@ class GameDatabase:
         return self._row_to_character(row) if row else None
 
     def find_character_by_name(self, channel_id: int, name: str) -> Character | None:
+        """Match character safely: exact full name -> exact token match (avoids Kael/Kaelen collision)."""
         target = name.strip().lower()
+        if not target:
+            return None
         chars = self.list_characters(channel_id)
+        # 1. Exact full name match
         for char in chars:
             if char.name.lower() == target:
                 return char
+        # 2. Exact word/token match (e.g. "Vex" matches "เว็กซ์ (Vex)" but "Kaelen" will NOT match "Kael")
+        target_tokens = set(_name_tokens(target))
         for char in chars:
-            if target and (target in char.name.lower() or char.name.lower() in target):
+            char_tokens = set(_name_tokens(char.name))
+            if target in char_tokens or (target_tokens and target_tokens.issubset(char_tokens)):
                 return char
         return None
 
@@ -544,6 +761,35 @@ class GameDatabase:
         char.hp = clamped_hp
         return char, old_taint, new_taint
 
+    def edit_character_override(
+        self,
+        channel_id: int,
+        char_name: str,
+        hp: int | None = None,
+        ac: int | None = None,
+        xp: int | None = None,
+        gold: int | None = None,
+        ash_taint: int | None = None,
+    ) -> Character:
+        """Direct DM override for character stats."""
+        char = self.find_character_by_name(channel_id, char_name)
+        if not char:
+            raise KeyError(f"ไม่พบตัวละครชื่อ '{char_name}' ในห้องนี้")
+        new_taint = max(0, min(5, ash_taint)) if ash_taint is not None else char.ash_taint
+        char.ash_taint = new_taint
+        new_hp = max(0, min(char.effective_max_hp, hp)) if hp is not None else min(char.hp, char.effective_max_hp)
+        new_ac = max(1, min(40, ac)) if ac is not None else char.ac
+        new_xp = max(0, xp) if xp is not None else char.xp
+        new_gold = max(0, gold) if gold is not None else char.gold
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE characters SET hp = ?, ac = ?, xp = ?, gold = ?, ash_taint = ? WHERE id = ?",
+                (new_hp, new_ac, new_xp, new_gold, new_taint, char.id),
+            )
+        updated = self.get_character_by_user(channel_id, char.user_id)
+        assert updated is not None
+        return updated
+
     def award_xp(
         self, channel_id: int, target: str, xp_amount: int
     ) -> list[tuple[Character, int, int]]:
@@ -575,6 +821,7 @@ class GameDatabase:
         new_features: list[str],
         asi_gain: int = 0,
         skill_gain: int = 0,
+        ac_bonus: int = 0,
         min_xp_floor: int | None = None,
     ) -> Character:
         char = self.get_character_by_user(channel_id, user_id)
@@ -584,6 +831,8 @@ class GameDatabase:
         new_level = char.level + 1
         safe_hp_gain = max(1, int(hp_gain))
         new_max_hp = char.max_hp + safe_hp_gain
+        new_ac = char.ac + int(ac_bonus)
+        new_hd = min(new_level, char.hit_dice_remaining + 1)
         new_xp = max(char.xp, int(min_xp_floor)) if min_xp_floor is not None else char.xp
         merged_features = list(char.features)
         for feat in new_features:
@@ -593,39 +842,24 @@ class GameDatabase:
         new_asi = char.asi_points + max(0, int(asi_gain))
         new_skill_pts = char.skill_points + max(0, int(skill_gain))
 
-        # Compute new effective HP cap and heal by hp_gain
-        temp = Character(
-            id=char.id,
-            channel_id=char.channel_id,
-            user_id=char.user_id,
-            name=char.name,
-            race=char.race,
-            char_class=char.char_class,
-            level=new_level,
-            hp=char.hp,
-            max_hp=new_max_hp,
-            ac=char.ac,
-            gold=char.gold,
-            stats=char.stats,
-            inventory=char.inventory,
-            notes=char.notes,
-            ash_taint=char.ash_taint,
-        )
-        new_hp = min(temp.effective_max_hp, char.hp + safe_hp_gain)
+        eff_cap = max(1, new_max_hp - (new_level if char.ash_taint >= 2 else 0))
+        new_hp = min(eff_cap, char.hp + safe_hp_gain)
 
         with self._connect() as conn:
             conn.execute(
                 """
                 UPDATE characters
-                SET level = ?, xp = ?, max_hp = ?, hp = ?,
+                SET level = ?, xp = ?, hit_dice_remaining = ?, max_hp = ?, hp = ?, ac = ?,
                     features_json = ?, asi_points = ?, skill_points = ?
                 WHERE id = ?
                 """,
                 (
                     new_level,
                     new_xp,
+                    new_hd,
                     new_max_hp,
                     new_hp,
+                    new_ac,
                     json.dumps(merged_features, ensure_ascii=False),
                     new_asi,
                     new_skill_pts,
@@ -636,79 +870,126 @@ class GameDatabase:
         assert updated is not None
         return updated
 
-    def spend_asi_points(
-        self, channel_id: int, user_id: int, stat_name: str, amount: int = 1
-    ) -> tuple[Character, int, int, int]:
-        """Spend ASI points to raise an ability score (capped at 20). Returns (char, old_val, new_val, bonus_hp)."""
+    def upgrade_character_atomic(
+        self,
+        channel_id: int,
+        user_id: int,
+        stat_name: str | None = None,
+        points: int = 1,
+        skill_name: str | None = None,
+        valid_skills: dict[str, str] | None = None,
+    ) -> tuple[Character, list[str]]:
+        """Atomically validate & apply ASI stat increase and/or skill proficiency in one transaction."""
         char = self.get_character_by_user(channel_id, user_id)
         if not char:
             raise KeyError("ยังไม่มีตัวละครของคุณในห้องนี้")
-        key = stat_name.strip().upper()
-        if key not in VALID_STATS:
-            raise ValueError(f"ค่าพลังไม่ถูกต้อง: '{stat_name}' (ต้องเป็น {', '.join(VALID_STATS)})")
-        pts = int(amount)
-        if pts < 1 or pts > char.asi_points:
-            raise ValueError(f"แต้ม ASI ไม่พอ (คุณมีเหลือ {char.asi_points} แต้ม)")
+        if not stat_name and not skill_name:
+            raise ValueError("กรุณาเลือกค่าพลัง (stat) หรือทักษะ (skill) อย่างน้อย 1 อย่าง")
 
         stats = dict(char.stats)
-        old_val = int(stats.get(key, 10))
-        if old_val + pts > 20:
-            raise ValueError(f"ค่า {key} สูงสุดได้ไม่เกิน 20 (ปัจจุบัน {old_val})")
+        skills = list(char.skills)
+        new_max_hp = char.max_hp
+        new_hp = char.hp
+        new_ac = char.ac
+        new_asi = char.asi_points
+        new_skill_pts = char.skill_points
+        logs: list[str] = []
 
-        new_val = old_val + pts
-        stats[key] = new_val
+        # Validate & compute stat change first (no DB write yet)
+        if stat_name:
+            key = stat_name.strip().upper()
+            if key not in VALID_STATS:
+                raise ValueError(f"ค่าพลังไม่ถูกต้อง: '{stat_name}' (ต้องเป็น {', '.join(VALID_STATS)})")
+            pts = int(points)
+            if pts < 1 or pts > new_asi:
+                raise ValueError(f"แต้ม ASI ไม่พอ (คุณมีเหลือ {new_asi} แต้ม)")
+            old_val = int(stats.get(key, 10))
+            if old_val + pts > 20:
+                raise ValueError(f"ค่า {key} สูงสุดได้ไม่เกิน 20 (ปัจจุบัน {old_val})")
+            new_val = old_val + pts
+            stats[key] = new_val
+            new_asi -= pts
 
-        # Retroactive CON HP boost per D&D 5e rules
-        bonus_hp = 0
-        if key == "CON":
-            mod_diff = ability_modifier(new_val) - ability_modifier(old_val)
-            if mod_diff > 0:
-                bonus_hp = mod_diff * char.level
+            bonus_hp = 0
+            if key == "CON":
+                mod_diff = ability_modifier(new_val) - ability_modifier(old_val)
+                if mod_diff > 0:
+                    bonus_hp = mod_diff * char.level
+                    new_max_hp += bonus_hp
+                    eff_cap = max(1, new_max_hp - (char.level if char.ash_taint >= 2 else 0))
+                    new_hp = min(eff_cap, new_hp + bonus_hp)
 
-        new_max_hp = char.max_hp + bonus_hp
-        new_hp = min(max(1, new_max_hp - (char.level if char.ash_taint >= 2 else 0)), char.hp + bonus_hp)
-        remaining_asi = char.asi_points - pts
+            # Barbarian Unarmored Defense AC updates when DEX or CON modifier rises
+            ac_note = ""
+            if char.char_class.lower() == "barbarian" and key in ("DEX", "CON"):
+                unarmored_ac = 10 + ability_modifier(stats.get("DEX", 10)) + ability_modifier(stats.get("CON", 10))
+                if unarmored_ac > new_ac:
+                    new_ac = unarmored_ac
+                    ac_note = f" (🛡️ Unarmored AC → {new_ac})"
 
+            hp_note = f" (❤️ Max HP ย้อนหลัง +{bonus_hp}!)" if bonus_hp > 0 else ""
+            logs.append(f"📈 อัป **{key}**: `{old_val}` → **`{new_val}`** (`{ability_modifier(new_val):+d}`){hp_note}{ac_note}")
+
+        # Validate & compute skill change (no DB write yet)
+        if skill_name:
+            if new_skill_pts < 1:
+                raise ValueError("คุณยังไม่มีแต้มฝึกทักษะ (จะได้รับที่เลเวล 3 และเลเวล 5)")
+            allowed = valid_skills or {}
+            target_lower = skill_name.strip().lower()
+            canonical = next((s for s in allowed if s.lower() == target_lower), None)
+            if not canonical:
+                raise ValueError(f"ไม่พบทักษะ '{skill_name}' ในระบบ D&D 5e")
+            if any(s.lower() == canonical.lower() for s in skills):
+                raise ValueError(f"ตัวละครของคุณเชี่ยวชาญทักษะ **{canonical}** อยู่แล้วครับ")
+            skills.append(canonical)
+            new_skill_pts -= 1
+            logs.append(f"📚 ฝึกทักษะใหม่สำเร็จ: **{canonical}**")
+
+        # Commit atomically
         with self._connect() as conn:
             conn.execute(
                 """
                 UPDATE characters
-                SET stats_json = ?, max_hp = ?, hp = ?, asi_points = ?
+                SET stats_json = ?, skills_json = ?, max_hp = ?, hp = ?, ac = ?,
+                    asi_points = ?, skill_points = ?
                 WHERE id = ?
                 """,
-                (json.dumps(stats, ensure_ascii=False), new_max_hp, new_hp, remaining_asi, char.id),
+                (
+                    json.dumps(stats, ensure_ascii=False),
+                    json.dumps(skills, ensure_ascii=False),
+                    new_max_hp,
+                    new_hp,
+                    new_ac,
+                    new_asi,
+                    new_skill_pts,
+                    char.id,
+                ),
             )
         updated = self.get_character_by_user(channel_id, user_id)
         assert updated is not None
-        return updated, old_val, new_val, bonus_hp
+        return updated, logs
+
+    def spend_asi_points(
+        self, channel_id: int, user_id: int, stat_name: str, amount: int = 1
+    ) -> tuple[Character, int, int, int]:
+        """Backwards-compatible helper delegating to atomic upgrade."""
+        char_before = self.get_character_by_user(channel_id, user_id)
+        if not char_before:
+            raise KeyError("ยังไม่มีตัวละครของคุณในห้องนี้")
+        key = stat_name.strip().upper()
+        old_val = int(char_before.stats.get(key, 10))
+        old_max_hp = char_before.max_hp
+        updated, _ = self.upgrade_character_atomic(channel_id, user_id, stat_name=key, points=amount)
+        return updated, old_val, int(updated.stats[key]), updated.max_hp - old_max_hp
 
     def learn_skill_proficiency(
         self, channel_id: int, user_id: int, skill_name: str, valid_skills: dict[str, str]
     ) -> tuple[Character, str]:
-        """Spend 1 skill point to gain proficiency in a D&D 5e skill."""
-        char = self.get_character_by_user(channel_id, user_id)
-        if not char:
-            raise KeyError("ยังไม่มีตัวละครของคุณในห้องนี้")
-        if char.skill_points < 1:
-            raise ValueError("คุณยังไม่มีแต้มฝึกทักษะ (จะได้รับที่เลเวล 3 และเลเวล 5)")
-
-        target_lower = skill_name.strip().lower()
-        canonical = next((s for s in valid_skills if s.lower() == target_lower), None)
-        if not canonical:
-            raise ValueError(f"ไม่พบทักษะ '{skill_name}' ในระบบ D&D 5e")
-        if any(s.lower() == canonical.lower() for s in char.skills):
-            raise ValueError(f"ตัวละครของคุณเชี่ยวชาญทักษะ **{canonical}** อยู่แล้วครับ")
-
-        skills = list(char.skills) + [canonical]
-        remaining = char.skill_points - 1
-        with self._connect() as conn:
-            conn.execute(
-                "UPDATE characters SET skills_json = ?, skill_points = ? WHERE id = ?",
-                (json.dumps(skills, ensure_ascii=False), remaining, char.id),
-            )
-        updated = self.get_character_by_user(channel_id, user_id)
-        assert updated is not None
-        return updated, canonical
+        """Backwards-compatible helper delegating to atomic upgrade."""
+        updated, _ = self.upgrade_character_atomic(
+            channel_id, user_id, skill_name=skill_name, valid_skills=valid_skills
+        )
+        return updated, updated.skills[-1]
 
     def modify_inventory(
         self, channel_id: int, char_name: str, item_name: str, delta: int
@@ -720,12 +1001,18 @@ class GameDatabase:
         if not clean_item:
             raise ValueError("ชื่อไอเทมต้องไม่ว่าง")
         inv = dict(char.inventory)
-        current_qty = int(inv.get(clean_item, 0))
+        # Match existing inventory key case-insensitively / prefix if removing
+        matched_key = next((k for k in inv if k.lower() == clean_item.lower()), None)
+        if matched_key is None and delta < 0:
+            matched_key = next((k for k in inv if clean_item.lower() in k.lower()), None)
+        target_key = matched_key or clean_item
+
+        current_qty = int(inv.get(target_key, 0))
         new_qty = max(0, current_qty + delta)
         if new_qty == 0:
-            inv.pop(clean_item, None)
+            inv.pop(target_key, None)
         else:
-            inv[clean_item] = new_qty
+            inv[target_key] = new_qty
         with self._connect() as conn:
             conn.execute(
                 "UPDATE characters SET inventory_json = ? WHERE id = ?",
@@ -805,6 +1092,11 @@ class GameDatabase:
             eclipse_clock=int(row["eclipse_clock"]),
             lantern_hours=int(row["lantern_hours"]),
             factions=factions,
+            day=int(row["day"]),
+            hour=int(row["hour"]),
+            mist_long_rests=int(row["mist_long_rests"]),
+            clues=json.loads(row["clues_json"] or "[]"),
+            flags=json.loads(row["flags_json"] or "{}"),
             updated_at=str(row["updated_at"]),
         )
 
@@ -820,14 +1112,17 @@ class GameDatabase:
             level=int(row["level"]),
             xp=int(row["xp"]),
             hit_die=int(row["hit_die"]),
+            hit_dice_remaining=int(row["hit_dice_remaining"]),
             hp=int(row["hp"]),
             max_hp=int(row["max_hp"]),
             ac=int(row["ac"]),
             gold=int(row["gold"]),
             ash_taint=int(row["ash_taint"]),
             stats=json.loads(row["stats_json"] or "{}"),
+            saving_throws=json.loads(row["saving_throws_json"] or "[]"),
             skills=json.loads(row["skills_json"] or "[]"),
             features=json.loads(row["features_json"] or "[]"),
+            conditions=json.loads(row["conditions_json"] or "[]"),
             asi_points=int(row["asi_points"]),
             skill_points=int(row["skill_points"]),
             inventory=json.loads(row["inventory_json"] or "{}"),

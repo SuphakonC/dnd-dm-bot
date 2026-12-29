@@ -61,8 +61,11 @@ classes:
   Paladin:
     hit_die: 10
     default_ac: 16
+    saving_throws: ["WIS", "CHA"]
     default_stats: {STR: 15, DEX: 10, CON: 14, INT: 8, WIS: 12, CHA: 14}
     default_skills: ["Athletics", "Religion", "Insight", "Intimidation"]
+    ac_bonus_by_level:
+      2: 1   # Fighting Style: Defense (+1 AC)
     features_by_level:
       1: ["Divine Sense", "Lay on Hands (5 HP × เลเวล)"]
       2: ["Divine Smite (เผาช่องเวทเพิ่ม +2d8 Radiant, +3d8 ต่อ Undead!)", "Fighting Style: Defense (+1 AC)", "Spellcasting Lv.1 (2 ช่อง/วัน)"]
@@ -73,6 +76,7 @@ classes:
   Rogue:
     hit_die: 8
     default_ac: 14
+    saving_throws: ["DEX", "INT"]
     default_stats: {STR: 8, DEX: 15, CON: 12, INT: 14, WIS: 10, CHA: 13}
     default_skills: ["Stealth", "Sleight of Hand", "Perception", "Investigation"]
     features_by_level:
@@ -85,6 +89,7 @@ classes:
   Wizard:
     hit_die: 6
     default_ac: 12
+    saving_throws: ["INT", "WIS"]
     default_stats: {STR: 8, DEX: 14, CON: 12, INT: 15, WIS: 13, CHA: 10}
     default_skills: ["Arcana", "History", "Investigation", "Insight"]
     features_by_level:
@@ -97,6 +102,7 @@ classes:
   Cleric:
     hit_die: 8
     default_ac: 16
+    saving_throws: ["WIS", "CHA"]
     default_stats: {STR: 12, DEX: 10, CON: 14, INT: 8, WIS: 15, CHA: 13}
     default_skills: ["Medicine", "Religion", "Insight", "Persuasion"]
     features_by_level:
@@ -109,6 +115,7 @@ classes:
   Ranger:
     hit_die: 10
     default_ac: 14
+    saving_throws: ["STR", "DEX"]
     default_stats: {STR: 10, DEX: 15, CON: 13, INT: 12, WIS: 14, CHA: 8}
     default_skills: ["Survival", "Nature", "Perception", "Stealth"]
     features_by_level:
@@ -121,6 +128,7 @@ classes:
   Barbarian:
     hit_die: 12
     default_ac: 14
+    saving_throws: ["STR", "CON"]
     default_stats: {STR: 15, DEX: 13, CON: 14, INT: 8, WIS: 12, CHA: 10}
     default_skills: ["Athletics", "Intimidation", "Survival", "Perception"]
     features_by_level:
@@ -133,6 +141,7 @@ classes:
   Bard:
     hit_die: 8
     default_ac: 13
+    saving_throws: ["DEX", "CHA"]
     default_stats: {STR: 8, DEX: 14, CON: 12, INT: 12, WIS: 10, CHA: 15}
     default_skills: ["Persuasion", "Performance", "Deception", "Insight"]
     features_by_level:
