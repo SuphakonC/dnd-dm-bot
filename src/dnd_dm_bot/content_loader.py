@@ -122,6 +122,22 @@ class GameContent:
         bonuses = spec.get("ac_bonus_by_level") or {}
         return int(bonuses.get(level, bonuses.get(str(level), 0)))
 
+    def spellcasting_info(self, char_class: str, level: int) -> tuple[str, int] | None:
+        """Return (ability_key, min_level) if the class has spellcasting at or before `level`."""
+        spec = self.get_class_spec(char_class)
+        if not spec or not spec.get("spellcasting_ability"):
+            return None
+        min_lvl = int(spec.get("spellcasting_min_level", 1))
+        if level < min_lvl:
+            return None
+        return str(spec["spellcasting_ability"]).upper(), min_lvl
+
+    def default_inventory_for_class(self, char_class: str) -> dict[str, int]:
+        spec = self.get_class_spec(char_class)
+        if not spec or not isinstance(spec.get("default_inventory"), dict):
+            return {"ตะเกียงอำพัน": 1, "น้ำมันตะเกียงอำพัน": 1, "เสบียงเดินทาง": 3}
+        return {str(k): int(v) for k, v in spec["default_inventory"].items()}
+
     def features_for_class_level(self, char_class: str, level: int) -> list[str]:
         spec = self.get_class_spec(char_class)
         if not spec:

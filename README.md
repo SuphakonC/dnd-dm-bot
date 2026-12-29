@@ -65,12 +65,14 @@ $env:PYTHONPATH="src"
 
 | คำสั่ง | หน้าที่ |
 |---|---|
-| `/char_preset` | เลือกหยิบตัวละครเริ่มต้นสำเร็จรูป 1 ใน 7 สาย (Paladin, Rogue, Wizard, Cleric, Ranger, Barbarian, Bard) พร้อมปุ่มยืนยันกันเขียนทับ |
+| `/char_roster` | เปิดหน้าต่างพรีวิวเทียบ Player Card ทั้ง 7 สายแบบ Interactive พร้อมปุ่ม **"✅ เลือกตัวละครนี้"** และกันเลือกซ้ำ |
+| `/char_preset` | เลือกตัวละครเริ่มต้นแบบ Dynamic Autocomplete (ดึงสดจาก YAML + กันเพื่อนเลือกซ้ำ) |
 | `/char_hooks` | ดูปมพื้นหลังตัวละคร Session 0 สำหรับผูกเรื่องกับ 3 ขั้วอำนาจ |
-| `/char_create` | สร้างตัวละครเอง (ตั้งค่าพลัง HP, AC, Saving Throws, สกิลตามอาชีพอัตโนมัติ) |
+| `/char_create` | สร้างตัวละครเอง (ตั้งค่าพลัง HP, AC, Saving Throws, อาวุธเริ่มต้น และสกิลตามอาชีพอัตโนมัติ) |
 | `/char_levelup` | เลเวลอัปตัวละคร (Level 1 → 5) แบบ XP หรือ Milestone + ปลดล็อกสกิลอาชีพ |
 | `/char_upgrade` | ใช้แต้ม ASI อัปค่าพลัง (STR–CHA) หรือใช้แต้มฝึกทักษะใหม่ (Atomic Transaction) |
-| `/char_sheet` | ดูการ์ดตัวละครของคุณหรือเพื่อนร่วมปาร์ตี้ |
+| `/char_sheet` | ดู Player Card ครบ 100% (HP, AC, Initiative, Speed, Passive Perception, Spell DC/Atk, Conditions, Ash-Taint, สกิล, ของ) |
+| `/time` | ดูวัน/เวลาและช่วงแสงในหุบเขา (DM/Admin เลื่อนเวลาได้พร้อมหักแสงตะเกียงในหมอกและนับ Downtime 7 วันอัตโนมัติ) |
 | `/rest` | พักสั้น Short Rest (ใช้ Hit Die ฮีล) หรือพักยาว Long Rest (บังคับใช้กฎหมอกเถ้า & Eclipse Clock) |
 | `/use_item` | ใช้ไอเทมสิ้นเปลืองในคลิกเดียว (น้ำมันตะเกียง +6 ชม., ยาหยาดสุริยัน -1 Taint, โพชั่นฮีล 2d4+2) |
 | `/clues` | ดูบอร์ดเบาะแส หลักฐานที่ค้นพบ สถานะโลก และวัน/เวลาในเกม |

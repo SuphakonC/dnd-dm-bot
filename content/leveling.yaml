@@ -1,11 +1,10 @@
 # ==========================================================
-# ระบบเลเวลอัปและการอัปสกิล (D&D 5e Level 1 -> Level 5)
+# ระบบเลเวลอัป การอัปสกิล และข้อมูลพื้นฐาน 7 อาชีพ (D&D 5e Level 1 -> Level 5)
 # รองรับทั้งแบบสะสม XP และ Milestone ตามองก์ของแคมเปญ
 # ==========================================================
 
 max_level: 5
 
-# เกณฑ์ XP สะสมของ D&D 5e (หรือใช้ Milestone: จบ Act I->Lv2, Act II->Lv3, Act III->Lv4, กลาง Act IV->Lv5)
 xp_thresholds:
   1: 0
   2: 300
@@ -20,22 +19,20 @@ proficiency_bonus:
   4: 2
   5: 3
 
-# แต้มอัปเกรดที่ได้รับเมื่อถึงเลเวลนั้นๆ
 level_rewards:
   2:
     asi_points: 0
     skill_points: 0
   3:
     asi_points: 0
-    skill_points: 1   # โบนัสแคมเปญ: ฝึกทักษะใหม่ 1 อย่างตอนเลือกสายเฉพาะทาง (Subclass)
+    skill_points: 1
   4:
-    asi_points: 2     # D&D 5e ASI: +2 หนึ่งค่าพลัง หรือ +1 สองค่าพลัง (สูงสุด 20)
+    asi_points: 2
     skill_points: 0
   5:
     asi_points: 0
-    skill_points: 1   # โบนัสแคมเปญช่วงไคลแมกซ์: เชี่ยวชาญทักษะเพิ่มอีก 1 อย่าง
+    skill_points: 1
 
-# แผนที่ทักษะ D&D 5e ทั้ง 18 ทักษะ -> ค่าพลังหลักที่ใช้คำนวณโบนัส
 skill_abilities:
   Athletics: "STR"
   Acrobatics: "DEX"
@@ -56,16 +53,24 @@ skill_abilities:
   Performance: "CHA"
   Persuasion: "CHA"
 
-# ข้อมูลพื้นฐานของทั้ง 7 อาชีพ (Hit Die, ค่าพลังแนะนำ และสกิลที่ปลดล็อกตามเลเวล 2-5)
 classes:
   Paladin:
     hit_die: 10
     default_ac: 16
     saving_throws: ["WIS", "CHA"]
+    spellcasting_ability: "CHA"
+    spellcasting_min_level: 2
     default_stats: {STR: 15, DEX: 10, CON: 14, INT: 8, WIS: 12, CHA: 14}
     default_skills: ["Athletics", "Religion", "Insight", "Intimidation"]
+    default_inventory:
+      "ดาบยาว (Longsword 1d8)": 1
+      "เกราะโซ่ (Chain Mail AC 16)": 1
+      "ตราสัญลักษณ์ศักดิ์สิทธิ์": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     ac_bonus_by_level:
-      2: 1   # Fighting Style: Defense (+1 AC)
+      2: 1
     features_by_level:
       1: ["Divine Sense", "Lay on Hands (5 HP × เลเวล)"]
       2: ["Divine Smite (เผาช่องเวทเพิ่ม +2d8 Radiant, +3d8 ต่อ Undead!)", "Fighting Style: Defense (+1 AC)", "Spellcasting Lv.1 (2 ช่อง/วัน)"]
@@ -79,6 +84,14 @@ classes:
     saving_throws: ["DEX", "INT"]
     default_stats: {STR: 8, DEX: 15, CON: 12, INT: 14, WIS: 10, CHA: 13}
     default_skills: ["Stealth", "Sleight of Hand", "Perception", "Investigation"]
+    default_inventory:
+      "ดาบเรเปียร์ (Rapier 1d8)": 1
+      "มีดสั้น (Dagger 1d4)": 2
+      "ชุดเครื่องมือสะเดาะกลอน (Thieves' Tools)": 1
+      "เกราะหนัง (Leather Armor)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     features_by_level:
       1: ["Sneak Attack (+1d6)", "Thieves' Tools Expertise"]
       2: ["Cunning Action (ใช้ Bonus Action เพื่อ Dash / Disengage / Hide ได้ทุกเทิร์น)"]
@@ -90,8 +103,16 @@ classes:
     hit_die: 6
     default_ac: 12
     saving_throws: ["INT", "WIS"]
+    spellcasting_ability: "INT"
+    spellcasting_min_level: 1
     default_stats: {STR: 8, DEX: 14, CON: 12, INT: 15, WIS: 13, CHA: 10}
     default_skills: ["Arcana", "History", "Investigation", "Insight"]
+    default_inventory:
+      "ไม้เท้าเวท (Arcane Quarterstaff 1d6)": 1
+      "คัมภีร์เวท (Spellbook)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     features_by_level:
       1: ["Spellcasting Lv.1 (Fire Bolt, Light, Mage Armor, Magic Missile, Shield)", "Arcane Recovery"]
       2: ["Arcane Tradition: School of Evocation (Sculpt Spells — ร่ายเวทวงกว้างไม่โดนเพื่อน)", "ช่องเวท Lv.1 เพิ่มเป็น 3 ช่อง"]
@@ -103,8 +124,18 @@ classes:
     hit_die: 8
     default_ac: 16
     saving_throws: ["WIS", "CHA"]
+    spellcasting_ability: "WIS"
+    spellcasting_min_level: 1
     default_stats: {STR: 12, DEX: 10, CON: 14, INT: 8, WIS: 15, CHA: 13}
     default_skills: ["Medicine", "Religion", "Insight", "Persuasion"]
+    default_inventory:
+      "ค้อนศึก (Warhammer 1d8)": 1
+      "โล่ (+2 AC)": 1
+      "เกราะเกล็ด (Scale Mail)": 1
+      "ชุดปฐมพยาบาล (Healer's Kit)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     features_by_level:
       1: ["Spellcasting Lv.1 (Sacred Flame, Cure Wounds, Guiding Bolt, Bless)", "Warding Flare"]
       2: ["Channel Divinity: Radiance of the Dawn (ระเบิดแสง 30 ฟุต 2d10+Lv Radiant ล้างความมืดเวทมนตร์!) & Turn Undead"]
@@ -116,8 +147,17 @@ classes:
     hit_die: 10
     default_ac: 14
     saving_throws: ["STR", "DEX"]
+    spellcasting_ability: "WIS"
+    spellcasting_min_level: 2
     default_stats: {STR: 10, DEX: 15, CON: 13, INT: 12, WIS: 14, CHA: 8}
     default_skills: ["Survival", "Nature", "Perception", "Stealth"]
+    default_inventory:
+      "ธนูยาว (Longbow 1d8) + ลูกธนู 20 ดอก": 1
+      "ดาบสั้น (Shortsword 1d6)": 2
+      "เกราะหนัง (Leather Armor)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     features_by_level:
       1: ["Favored Enemy (Undead & Shadow)", "Natural Explorer (Ash-Mist Wilds)"]
       2: ["Fighting Style: Archery (+2 Attack อาวุธยิงไกล)", "Spellcasting Lv.1 (Hunter's Mark +1d6, Cure Wounds, Goodberry)"]
@@ -131,6 +171,12 @@ classes:
     saving_throws: ["STR", "CON"]
     default_stats: {STR: 15, DEX: 13, CON: 14, INT: 8, WIS: 12, CHA: 10}
     default_skills: ["Athletics", "Intimidation", "Survival", "Perception"]
+    default_inventory:
+      "ขวานใหญ่ (Greataxe 1d12)": 1
+      "หอกซัด (Javelin 1d6)": 2
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     features_by_level:
       1: ["Rage (2/วัน, +2 ดาเมจ & ต้านกายภาพ)", "Unarmored Defense"]
       2: ["Reckless Attack (เลือกตีแบบ Advantage ได้ แต่ศัตรูตีกลับ Advantage)", "Danger Sense (Advantage DEX Save หลบกับดัก)"]
@@ -142,8 +188,17 @@ classes:
     hit_die: 8
     default_ac: 13
     saving_throws: ["DEX", "CHA"]
+    spellcasting_ability: "CHA"
+    spellcasting_min_level: 1
     default_stats: {STR: 8, DEX: 14, CON: 12, INT: 12, WIS: 10, CHA: 15}
     default_skills: ["Persuasion", "Performance", "Deception", "Insight"]
+    default_inventory:
+      "ดาบเรเปียร์ (Rapier 1d8)": 1
+      "เครื่องดนตรีสื่อเวท (Lute)": 1
+      "เกราะหนัง (Leather Armor)": 1
+      "ตะเกียงอำพัน": 1
+      "น้ำมันตะเกียงอำพัน": 1
+      "เสบียงเดินทาง": 3
     features_by_level:
       1: ["Bardic Inspiration (d6)", "Spellcasting Lv.1 (Healing Word, Faerie Fire, Dissonant Whispers)"]
       2: ["Jack of All Trades (+1 ทักษะทั้งหมดที่ไม่เชี่ยวชาญ)", "Song of Rest (ฮีลเพิ่ม +1d6 ตอน Short Rest ทั้งตี้)"]

@@ -18,6 +18,8 @@ from .database import (
     ability_modifier,
     ash_taint_info,
     eclipse_clock_info,
+    race_base_speed,
+    time_of_day_phase,
 )
 from .dice import roll_dice
 
@@ -203,6 +205,7 @@ class GeminiDMEngine:
     ) -> str:
         base = self.content.build_system_instruction()
         clock_label, clock_effect = eclipse_clock_info(campaign.eclipse_clock)
+        phase_label, phase_flavor = time_of_day_phase(campaign.hour)
         factions_str = " | ".join(
             f"{name}: {score:+d}" for name, score in campaign.factions.items()
         )
@@ -228,6 +231,20 @@ class GeminiDMEngine:
                     for sk in c.skills
                 ) or "ไม่มี"
                 feats_text = "; ".join(c.features) or "ไม่มี"
+                passive_perc = 10 + ability_modifier(c.stats.get("WIS", 10)) + (pb if "Perception" in c.skills else 0)
+                init_bonus = ability_modifier(c.stats.get("DEX", 10)) + (
+                    ability_modifier(c.stats.get("WIS", 10))
+                    if c.char_class.lower() == "ranger" and c.level >= 3
+                    else 0
+                )
+                speed = race_base_speed(c.race, c.char_class, c.level)
+                spell_part = ""
+                spell_info = self.content.spellcasting_info(c.char_class, c.level)
+                if spell_info:
+                    sp_ab, _ = spell_info
+                    sp_mod = ability_modifier(c.stats.get(sp_ab, 10))
+                    spell_part = f" | Spell({sp_ab}): DC {8 + pb + sp_mod}, Atk {pb + sp_mod:+d}"
+                cond_part = f" | Conditions: [{', '.join(c.conditions)}]" if c.conditions else ""
                 taint_name, taint_gift, taint_curse = ash_taint_info(c.ash_taint)
                 taint_desc = (
                     f"Ash-Taint: {c.ash_taint}/5 ({taint_name}, CON Save DC {10 + c.ash_taint})"
@@ -235,25 +252,29 @@ class GeminiDMEngine:
                 )
                 notes_part = f" | ปม/ประวัติ: {c.notes}" if c.notes else ""
                 party_lines.append(
-                    f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}, XP:{c.xp}, PB:+{pb}, HitDice:{c.hit_dice_remaining}/{c.level}d{c.hit_die}) | "
-                    f"HP: {c.hp}/{c.effective_max_hp} (BaseMax:{c.max_hp}) | AC: {c.ac} | Gold: {c.gold} GP | {taint_desc} | "
+                    f"- **{c.name}** ({c.race} {c.char_class} Lv.{c.level}, XP:{c.xp}, PB:+{pb}, Init:{init_bonus:+d}, Speed:{speed}ft, PassivePerc:{passive_perc}, HitDice:{c.hit_dice_remaining}/{c.level}d{c.hit_die}) | "
+                    f"HP: {c.hp}/{c.effective_max_hp} (BaseMax:{c.max_hp}) | AC: {c.ac} | Gold: {c.gold} GP{spell_part}{cond_part} | {taint_desc} | "
                     f"Stats: [{stats_text}] | Saves: [{saves_text}] | Skills: [{skills_text}] | Features: [{feats_text}] | "
                     f"กระเป๋า: {inv_text}{notes_part}"
                 )
         else:
             party_lines.append(
-                "- (ยังไม่มีใครสร้างตัวละครด้วย /char_preset หรือ /char_create สามารถเล่นแบบฟรีสไตล์หรือชวนผู้เล่นเลือกตัวละครได้)"
+                "- (ยังไม่มีใครสร้างตัวละครด้วย /char_roster, /char_preset หรือ /char_create สามารถเล่นแบบฟรีสไตล์หรือชวนผู้เล่นเลือกตัวละครได้)"
             )
+
+        deadline_note = ""
+        if "act i" in campaign.active_quest.lower() and campaign.day >= 3:
+            deadline_note = " ⚠️ (ผ่านเส้นตาย 2 คืนของด่านโคมดับแล้ว! พิจารณาผลลัพธ์จาก dm_contingencies.yaml)"
 
         state_block = (
             "# สถานะปัจจุบันของแคมเปญ (ห้ามแต่งตัวเลขขัดจากนี้)\n"
             f"- ชื่อแคมเปญ: {campaign.title}\n"
-            f"- วัน/เวลาในเกม: **วันที่ {campaign.day} เวลา {campaign.hour:02d}:00 น.**\n"
+            f"- วัน/เวลาในเกม: **วันที่ {campaign.day} เวลา {campaign.hour:02d}:00 น.** ({phase_label} — {phase_flavor}){deadline_note}\n"
             f"- สถานที่ปัจจุบัน: {campaign.location}\n"
             f"- บรรยากาศ: {campaign.mood}\n"
             f"- เควสต์หลักที่ทำอยู่: {campaign.active_quest}\n"
             f"- นาฬิกาจันทรคราส (Eclipse Clock): **{campaign.eclipse_clock}/10** — {clock_label} ({clock_effect})\n"
-            f"- แสงตะเกียงอำพันคงเหลือ: **{campaign.lantern_hours} ชั่วโมง** (Long Rest ในหมอกสะสม: {campaign.mist_long_rests} ครั้ง)\n"
+            f"- แสงตะเกียงอำพันคงเหลือ: **{campaign.lantern_hours} ชั่วโมง** (Long Rest ในหมอก: {campaign.mist_long_rests} ครั้ง | Downtime สะสม: {campaign.downtime_hours}/168 ชม.)\n"
             f"- ความสัมพันธ์ 3 ขั้วอำนาจ (-3 ถึง +3): {factions_str}\n"
             f"- สถานะโลก (World Flags): {flags_str}\n"
             f"- เบาะแสที่ค้นพบแล้ว (Clues):\n{clues_str}\n"
@@ -412,19 +433,61 @@ class GeminiDMEngine:
             tool_events.append(f"⚖️ ชื่อเสียง **{resolved}**: {old_val:+d} → **{new_val:+d}** ({sign_str}){note}")
             return {"ok": True, "faction": resolved, "old_reputation": old_val, "reputation": new_val}
 
-        def tool_advance_time(hours: int, reason: str = "") -> dict[str, Any]:
-            """เลื่อนเวลาในเกมไปข้างหน้า (หน่วยเป็นชั่วโมง) เมื่อปาร์ตี้เดินทาง สำรวจ หรือพักผ่อน
+        def tool_advance_time(
+            hours: int, reason: str = "", in_mist: bool = False, is_downtime: bool = False
+        ) -> dict[str, Any]:
+            """เลื่อนเวลาในเกมไปข้างหน้า (หน่วยเป็นชั่วโมง) โดยระบบจะหักแสงตะเกียงอัตโนมัติหากอยู่ในหมอก และนับ Downtime 7 วัน
 
             Args:
                 hours: จำนวนชั่วโมงที่ผ่านไป (ค่าบวก)
                 reason: เหตุผล เช่น 'เดินทางจากด่านโคมดับไปสุสาน 2 ชม.'
+                in_mist: True หากเดินทาง/สำรวจในเขตหมอกเถ้า (จะหัก lantern_hours ให้อัตโนมัติ)
+                is_downtime: True หากเป็นการพักยาว/ทำธุรกิจนอกเนื้อเรื่อง (ทุก 7 วัน Eclipse Clock +1)
             """
-            old_d, old_h, new_d, new_h = self.db.advance_time(channel_id, int(hours))
+            res = self.db.advance_time(
+                channel_id, int(hours), in_mist=bool(in_mist), is_downtime=bool(is_downtime)
+            )
             note = f" ({reason})" if reason else ""
             tool_events.append(
-                f"🕰️ เวลาในเกม: วันที่ {old_d} {old_h:02d}:00 → **วันที่ {new_d} {new_h:02d}:00** (+{hours} ชม.){note}"
+                f"🕰️ เวลาในเกม: วันที่ {res['old_day']} {res['old_hour']:02d}:00 → "
+                f"**วันที่ {res['day']} {res['hour']:02d}:00** [{res['phase']}] (+{hours} ชม.){note}"
             )
-            return {"ok": True, "day": new_d, "hour": new_h}
+            if in_mist:
+                warn = (
+                    f" ⚠️ **ตะเกียงดับในหมอก {res['dark_hours']} ชม. (ต้องทอย CON Save ต้าน Ash-Taint!)**"
+                    if res["dark_hours"] > 0
+                    else ""
+                )
+                tool_events.append(
+                    f"🏮 แสงตะเกียงในหมอก: {res['old_lantern_hours']} → **{res['lantern_hours']} ชม.**{warn}"
+                )
+            if res["downtime_clock_ticks"] > 0:
+                tool_events.append(
+                    f"🌑 ครบ Downtime 7 วัน! Eclipse Clock เดินหน้า **+{res['downtime_clock_ticks']}** → **{res['eclipse_clock']}/10**"
+                )
+            return {"ok": True, **res}
+
+        def tool_update_condition(
+            player_name: str, condition: str, action: str = "add"
+        ) -> dict[str, Any]:
+            """เพิ่มหรือลบสถานะผิดปกติ (Condition) ของตัวละคร เช่น Blinded, Frightened, Slowed, Poisoned, Prone
+
+            Args:
+                player_name: ชื่อตัวละคร
+                condition: ชื่อสถานะ เช่น 'Blinded', 'Frightened', 'Slowed', 'Poisoned'
+                action: 'add' (ติดสถานะ), 'remove' (หายจากสถานะ), หรือ 'clear' (ล้างทั้งหมด)
+            """
+            try:
+                char, conds = self.db.update_character_condition(channel_id, player_name, condition, action)
+            except (KeyError, ValueError) as exc:
+                return {"ok": False, "error": str(exc)}
+            if action.lower() == "remove":
+                tool_events.append(f"🩹 **{char.name}** หายจากสถานะ `{condition}`")
+            elif action.lower() == "clear":
+                tool_events.append(f"🩹 **{char.name}** ล้างสถานะผิดปกติทั้งหมดแล้ว")
+            else:
+                tool_events.append(f"⚠️ **{char.name}** ติดสถานะ **`{condition}`**")
+            return {"ok": True, "name": char.name, "conditions": conds}
 
         def tool_add_clue(clue: str) -> dict[str, Any]:
             """บันทึกเบาะแสหรือหลักฐานสำคัญที่ปาร์ตี้ค้นพบไว้แบบถาวร (ไม่หายตอนสรุปแชท)
@@ -609,6 +672,7 @@ class GeminiDMEngine:
         tool_update_lantern_hours.__name__ = "update_lantern_hours"
         tool_update_faction_reputation.__name__ = "update_faction_reputation"
         tool_advance_time.__name__ = "advance_time"
+        tool_update_condition.__name__ = "update_condition"
         tool_add_clue.__name__ = "add_clue"
         tool_set_world_flag.__name__ = "set_world_flag"
         tool_add_item.__name__ = "add_item"
@@ -626,6 +690,7 @@ class GeminiDMEngine:
             tool_update_lantern_hours,
             tool_update_faction_reputation,
             tool_advance_time,
+            tool_update_condition,
             tool_add_clue,
             tool_set_world_flag,
             tool_add_item,

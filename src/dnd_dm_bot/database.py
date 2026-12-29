@@ -40,6 +40,32 @@ def ability_modifier(score: int) -> int:
     return (int(score) - 10) // 2
 
 
+def race_base_speed(race: str, char_class: str = "", level: int = 1) -> int:
+    """Compute D&D 5e movement speed in feet (accounting for Dwarf, Wood Elf, Barbarian Lv.5)."""
+    r = race.strip().lower()
+    if "dwarf" in r or "halfling" in r or "gnome" in r:
+        base = 25
+    elif "wood elf" in r:
+        base = 35
+    else:
+        base = 30
+    if char_class.strip().lower() == "barbarian" and level >= 5:
+        base += 10
+    return base
+
+
+def time_of_day_phase(hour: int) -> tuple[str, str]:
+    """Return (emoji_label, valley_flavor) for the Valley of Aethel-Varn's brief mountain sunlight."""
+    h = int(hour) % 24
+    if 6 <= h <= 9:
+        return "🌅 รุ่งสางหมอกจาง", "แสงแรกเริ่มพ้นสันเขา หมอกเถ้ารอบนอกยังหนาทึบ"
+    if 10 <= h <= 14:
+        return "☀️ ช่วงแดดสั้นแห่งหุบเขา", "ช่วงไม่กี่ชั่วโมงต่อวันที่แสงอาทิตย์ส่องถึงหุบเขา"
+    if 15 <= h <= 17:
+        return "🌇 ยามสนธยา", "เงาภูเขาทอดยาวลงหุบเขา หมอกสีขี้เถ้าเริ่มเคลื่อนตัว"
+    return "🌑 รัตติกาลแห่งอาเอเธลวาร์น", "ความมืดปกคลุมเต็มที่ ต้องพึ่งพาแสงตะเกียงอำพันหรือเขต Sanctuary"
+
+
 def eclipse_clock_info(value: int) -> tuple[str, str]:
     clamped = max(0, min(10, value))
     for low, high, label, effect in ECLIPSE_STAGES:
@@ -77,6 +103,7 @@ class CampaignState:
     day: int = 1
     hour: int = 20
     mist_long_rests: int = 0
+    downtime_hours: int = 0
     clues: list[str] = field(default_factory=list)
     flags: dict[str, str] = field(default_factory=dict)
 
@@ -149,6 +176,7 @@ class GameDatabase:
                     day INTEGER NOT NULL DEFAULT 1,
                     hour INTEGER NOT NULL DEFAULT 20,
                     mist_long_rests INTEGER NOT NULL DEFAULT 0,
+                    downtime_hours INTEGER NOT NULL DEFAULT 0,
                     clues_json TEXT NOT NULL DEFAULT '[]',
                     flags_json TEXT NOT NULL DEFAULT '{}',
                     updated_at TEXT NOT NULL
@@ -208,6 +236,7 @@ class GameDatabase:
             "day": "INTEGER NOT NULL DEFAULT 1",
             "hour": "INTEGER NOT NULL DEFAULT 20",
             "mist_long_rests": "INTEGER NOT NULL DEFAULT 0",
+            "downtime_hours": "INTEGER NOT NULL DEFAULT 0",
             "clues_json": "TEXT NOT NULL DEFAULT '[]'",
             "flags_json": "TEXT NOT NULL DEFAULT '{}'",
         }
@@ -271,7 +300,7 @@ class GameDatabase:
                     SET title = ?, location = ?, mood = ?, active_quest = ?,
                         summary = '', auto_listen = ?, turn_count = 0,
                         eclipse_clock = 0, lantern_hours = 6, factions_json = ?,
-                        day = 1, hour = 20, mist_long_rests = 0,
+                        day = 1, hour = 20, mist_long_rests = 0, downtime_hours = 0,
                         clues_json = '[]', flags_json = '{}', updated_at = ?
                     WHERE channel_id = ?
                     """,
@@ -284,9 +313,9 @@ class GameDatabase:
                         channel_id, title, location, mood, active_quest,
                         summary, auto_listen, turn_count,
                         eclipse_clock, lantern_hours, factions_json,
-                        day, hour, mist_long_rests, clues_json, flags_json, updated_at
+                        day, hour, mist_long_rests, downtime_hours, clues_json, flags_json, updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?, '', ?, 0, 0, 6, ?, 1, 20, 0, '[]', '{}', ?)
+                    VALUES (?, ?, ?, ?, ?, '', ?, 0, 0, 6, ?, 1, 20, 0, 0, '[]', '{}', ?)
                     """,
                     (channel_id, title, location, mood, active_quest, int(auto_listen), factions_json, now),
                 )
@@ -339,20 +368,62 @@ class GameDatabase:
         assert updated is not None
         return updated
 
-    def advance_time(self, channel_id: int, hours: int) -> tuple[int, int, int, int]:
-        """Advance in-game day/hour clock. Returns (old_day, old_hour, new_day, new_hour)."""
+    def advance_time(
+        self,
+        channel_id: int,
+        hours: int,
+        in_mist: bool = False,
+        is_downtime: bool = False,
+    ) -> dict[str, Any]:
+        """Advance in-game day/hour clock, optionally burning Amber Lantern oil in Mist and tracking 7-day downtime."""
         campaign = self.ensure_campaign(channel_id)
         delta_h = max(0, int(hours))
         old_day, old_hour = campaign.day, campaign.hour
         total_hours = old_hour + delta_h
         new_day = old_day + (total_hours // 24)
         new_hour = total_hours % 24
+
+        old_lantern = campaign.lantern_hours
+        new_lantern = old_lantern
+        dark_hours = 0
+        if in_mist and delta_h > 0:
+            new_lantern = max(0, old_lantern - delta_h)
+            dark_hours = max(0, delta_h - old_lantern)
+
+        old_clock = campaign.eclipse_clock
+        new_clock = old_clock
+        downtime_ticks = 0
+        new_downtime_hours = campaign.downtime_hours
+        if is_downtime and delta_h > 0:
+            new_downtime_hours += delta_h
+            downtime_ticks = new_downtime_hours // 168  # 7 in-game days = 168 hours -> Eclipse Clock +1
+            if downtime_ticks > 0:
+                new_downtime_hours %= 168
+                new_clock = min(10, old_clock + downtime_ticks)
+
         with self._connect() as conn:
             conn.execute(
-                "UPDATE campaigns SET day = ?, hour = ?, updated_at = ? WHERE channel_id = ?",
-                (new_day, new_hour, _utc_now(), channel_id),
+                """
+                UPDATE campaigns
+                SET day = ?, hour = ?, lantern_hours = ?, eclipse_clock = ?, downtime_hours = ?, updated_at = ?
+                WHERE channel_id = ?
+                """,
+                (new_day, new_hour, new_lantern, new_clock, new_downtime_hours, _utc_now(), channel_id),
             )
-        return old_day, old_hour, new_day, new_hour
+        phase_label, _ = time_of_day_phase(new_hour)
+        return {
+            "old_day": old_day,
+            "old_hour": old_hour,
+            "day": new_day,
+            "hour": new_hour,
+            "phase": phase_label,
+            "in_mist": in_mist,
+            "old_lantern_hours": old_lantern,
+            "lantern_hours": new_lantern,
+            "dark_hours": dark_hours,
+            "downtime_clock_ticks": downtime_ticks,
+            "eclipse_clock": new_clock,
+        }
 
     def add_clue(self, channel_id: int, clue: str) -> tuple[list[str], bool]:
         campaign = self.ensure_campaign(channel_id)
@@ -588,7 +659,7 @@ class GameDatabase:
                         (new_mist_rests, _utc_now(), channel_id),
                     )
 
-        self.advance_time(channel_id, 8)
+        time_res = self.advance_time(channel_id, 8, in_mist=not in_sanctuary)
         updated_camp = self.get_campaign(channel_id)
         assert updated_camp is not None
         return {
@@ -599,6 +670,9 @@ class GameDatabase:
             "eclipse_clock": updated_camp.eclipse_clock,
             "day": updated_camp.day,
             "hour": updated_camp.hour,
+            "phase": time_res["phase"],
+            "lantern_hours": updated_camp.lantern_hours,
+            "dark_hours": time_res["dark_hours"],
         }
 
     # ---------- Characters ----------
@@ -991,6 +1065,33 @@ class GameDatabase:
         )
         return updated, updated.skills[-1]
 
+    def update_character_condition(
+        self, channel_id: int, char_name: str, condition: str, action: str = "add"
+    ) -> tuple[Character, list[str]]:
+        """Add or remove a D&D condition (Blinded, Frightened, Poisoned, Slowed, Exhaustion, etc.)."""
+        char = self.find_character_by_name(channel_id, char_name)
+        if not char:
+            raise KeyError(f"ไม่พบตัวละครชื่อ '{char_name}' ในห้องนี้")
+        clean = condition.strip()
+        if not clean:
+            raise ValueError("ชื่อสถานะผิดปกติต้องไม่ว่าง")
+        conds = list(char.conditions)
+        act = action.strip().lower()
+        if act == "clear":
+            conds = []
+        elif act == "remove":
+            conds = [c for c in conds if c.lower() != clean.lower()]
+        else:
+            if not any(c.lower() == clean.lower() for c in conds):
+                conds.append(clean)
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE characters SET conditions_json = ? WHERE id = ?",
+                (json.dumps(conds, ensure_ascii=False), char.id),
+            )
+        char.conditions = conds
+        return char, conds
+
     def modify_inventory(
         self, channel_id: int, char_name: str, item_name: str, delta: int
     ) -> tuple[Character, int]:
@@ -1095,6 +1196,7 @@ class GameDatabase:
             day=int(row["day"]),
             hour=int(row["hour"]),
             mist_long_rests=int(row["mist_long_rests"]),
+            downtime_hours=int(row["downtime_hours"]),
             clues=json.loads(row["clues_json"] or "[]"),
             flags=json.loads(row["flags_json"] or "{}"),
             updated_at=str(row["updated_at"]),

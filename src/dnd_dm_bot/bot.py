@@ -19,6 +19,8 @@ from .database import (
     ability_modifier,
     ash_taint_info,
     eclipse_clock_info,
+    race_base_speed,
+    time_of_day_phase,
 )
 from .dice import roll_dice
 from .dm_engine import DMTurnResult, GeminiDMEngine
@@ -146,9 +148,15 @@ def build_tool_events_embed(events: list[str]) -> discord.Embed:
     )
 
 
-def build_character_embed(char: Character, content: GameContent) -> discord.Embed:
+def build_character_embed(char: Character, content: GameContent, is_preview: bool = False) -> discord.Embed:
     pb = content.proficiency_bonus(char.level)
     skill_map = content.skill_abilities
+
+    dex_mod = ability_modifier(char.stats.get("DEX", 10))
+    wis_mod = ability_modifier(char.stats.get("WIS", 10))
+    init_bonus = dex_mod + (wis_mod if char.char_class.lower() == "ranger" and char.level >= 3 else 0)
+    speed = race_base_speed(char.race, char.char_class, char.level)
+    passive_perc = 10 + wis_mod + (pb if any(s.lower() == "perception" for s in char.skills) else 0)
 
     stats_str = " | ".join(
         f"**{k}** {v} (`{ability_modifier(v):+d}`)" for k, v in char.stats.items()
@@ -190,19 +198,44 @@ def build_character_embed(char: Character, content: GameContent) -> discord.Embe
     else:
         xp_text = f"{char.xp} XP (MAX Lv.{content.max_level})"
 
+    spell_info = content.spellcasting_info(char.char_class, char.level)
+    if spell_info:
+        sp_ab, _ = spell_info
+        sp_mod = ability_modifier(char.stats.get(sp_ab, 10))
+        spell_text = f"DC **{8 + pb + sp_mod}** | Atk **`{pb + sp_mod:+d}`** ({sp_ab})"
+    else:
+        spec = content.get_class_spec(char.char_class)
+        if spec and spec.get("spellcasting_ability"):
+            spell_text = f"*(ปลดล็อกที่ Lv.{spec.get('spellcasting_min_level', 2)})*"
+        else:
+            spell_text = "—"
+
+    title_prefix = "📋 พรีวิวตัวละคร: " if is_preview else "🛡️ "
     embed = discord.Embed(
-        title=f"🛡️ {char.name}",
+        title=f"{title_prefix}{char.name}",
         description=(
             f"{char.race} • **{char.char_class}** (เลเวล {char.level} | Proficiency `+{pb}` | "
             f"Hit Dice `{char.hit_dice_remaining}/{char.level} d{char.hit_die}`)"
         ),
-        color=discord.Color.blurple(),
+        color=discord.Color.gold() if is_preview else discord.Color.blurple(),
     )
     embed.add_field(name="❤️ HP", value=hp_label, inline=True)
     embed.add_field(name="🛡️ AC", value=str(char.ac), inline=True)
     embed.add_field(name="🪙 ทอง", value=f"{char.gold} GP", inline=True)
+    embed.add_field(name="⚡ Initiative", value=f"`{init_bonus:+d}`", inline=True)
+    embed.add_field(name="🏃 Speed", value=f"{speed} ft.", inline=True)
+    embed.add_field(name="👁️ Passive Perc.", value=f"**{passive_perc}**", inline=True)
     embed.add_field(name="⭐ ประสบการณ์ (XP)", value=xp_text, inline=True)
     embed.add_field(name="🛡️ Saving Throws", value=saves_str, inline=True)
+    embed.add_field(name="🔮 เวทมนตร์ (Spell)", value=spell_text, inline=True)
+
+    if char.conditions:
+        embed.add_field(
+            name="⚠️ สถานะผิดปกติ (Conditions)",
+            value=" ".join(f"`{c}`" for c in char.conditions),
+            inline=False,
+        )
+
     embed.add_field(name="🌫️ มลทินเถ้าถ่าน (Ash-Taint)", value=truncate_text(taint_val), inline=False)
     embed.add_field(name="📊 ค่าพลัง & Modifier", value=truncate_text(stats_str), inline=False)
     embed.add_field(name="🎯 ทักษะที่เชี่ยวชาญ (Proficiencies)", value=skills_str, inline=False)
@@ -218,6 +251,157 @@ def build_character_embed(char: Character, content: GameContent) -> discord.Embe
     if char.notes:
         embed.add_field(name="📝 ประวัติ / ปมตัวละคร", value=truncate_text(char.notes), inline=False)
     return embed
+
+
+def _preset_to_preview_character(data: dict, content: GameContent) -> Character:
+    char_class = str(data.get("char_class", "Adventurer"))
+    return Character(
+        id=0,
+        channel_id=0,
+        user_id=0,
+        name=str(data.get("name", "ตัวละครเริ่มต้น")),
+        race=str(data.get("race", "Human")),
+        char_class=char_class,
+        level=1,
+        hp=int(data.get("max_hp", 12)),
+        max_hp=int(data.get("max_hp", 12)),
+        ac=int(data.get("ac", 12)),
+        gold=int(data.get("gold", 15)),
+        stats={str(k): int(v) for k, v in (data.get("stats") or {}).items()},
+        saving_throws=content.saving_throws_for_class(char_class),
+        skills=[str(s) for s in (data.get("skills") or [])],
+        features=[str(f) for f in (data.get("features") or [])],
+        inventory={str(k): int(v) for k, v in (data.get("inventory") or {}).items()},
+        notes=str(data.get("notes") or ""),
+        hit_die=int(data.get("hit_die", 8)),
+        hit_dice_remaining=1,
+    )
+
+
+class CharacterRosterView(discord.ui.View):
+    """Interactive Select Menu + Claim Button for browsing and picking starter characters live from YAML."""
+
+    def __init__(
+        self,
+        bot: DnDDMBot,
+        channel_id: int,
+        owner_id: int,
+        initial_preset_id: str,
+        timeout: float = 180.0,
+    ) -> None:
+        super().__init__(timeout=timeout)
+        self.bot = bot
+        self.channel_id = channel_id
+        self.owner_id = owner_id
+        self.selected_id = initial_preset_id
+
+        taken_by_name = {
+            c.name.strip().lower(): c.user_id for c in self.bot.db.list_characters(channel_id)
+        }
+        options: list[discord.SelectOption] = []
+        for idx, data in enumerate(self.bot.content.starter_characters[:25], start=1):
+            pid = str(data["id"])
+            cname = str(data["name"])
+            role_tag = str(data.get("role_tag") or data.get("char_class") or "")
+            is_taken = cname.strip().lower() in taken_by_name and taken_by_name[cname.strip().lower()] != owner_id
+            desc = f"{'🔒 มีเพื่อนเลือกแล้ว • ' if is_taken else ''}{data.get('race', '')} {data.get('char_class', '')} — {role_tag}"
+            options.append(
+                discord.SelectOption(
+                    label=f"{idx}. {cname}"[:100],
+                    value=pid,
+                    description=desc[:100],
+                    default=(pid == initial_preset_id),
+                )
+            )
+
+        self.select = discord.ui.Select(
+            placeholder="เลือกตัวละครเพื่อดู Player Card แบบเต็ม...",
+            options=options,
+        )
+        self.select.callback = self._on_select
+        self.add_item(self.select)
+
+    async def _on_select(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("กรุณาพิมพ์ `/char_roster` เพื่อเปิดหน้าต่างเลือกตัวละครของตัวเองครับ", ephemeral=True)
+            return
+        self.selected_id = self.select.values[0]
+        for opt in self.select.options:
+            opt.default = opt.value == self.selected_id
+        data = self.bot.content.get_starter_character(self.selected_id)
+        if not data:
+            await interaction.response.send_message("⚠️ ไม่พบข้อมูลตัวละครนี้", ephemeral=True)
+            return
+        preview = _preset_to_preview_character(data, self.bot.content)
+        await interaction.response.edit_message(
+            embed=build_character_embed(preview, self.bot.content, is_preview=True),
+            view=self,
+        )
+
+    @discord.ui.button(label="✅ เลือกตัวละครนี้", style=discord.ButtonStyle.success, row=1)
+    async def claim_btn(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message("กรุณาพิมพ์ `/char_roster` เพื่อเปิดหน้าต่างเลือกตัวละครของตัวเองครับ", ephemeral=True)
+            return
+        data = self.bot.content.get_starter_character(self.selected_id)
+        if not data:
+            await interaction.response.send_message("⚠️ ไม่พบข้อมูลตัวละครนี้", ephemeral=True)
+            return
+
+        # Prevent duplicate character picks in the same channel
+        taken = self.bot.db.find_character_by_name(self.channel_id, str(data["name"]))
+        if taken and taken.user_id != self.owner_id:
+            await interaction.response.send_message(
+                f"🔒 ตัวละคร **{taken.name}** ถูกเพื่อนในห้องเลือกไปแล้วครับ! กรุณาเลือกสายอื่น หรือใช้ `/char_preset` พร้อมใส่ `custom_name` เพื่อตั้งชื่อใหม่",
+                ephemeral=True,
+            )
+            return
+
+        async def _commit_claim(target_inter: discord.Interaction, from_confirm: bool = False) -> None:
+            saves = self.bot.content.saving_throws_for_class(str(data["char_class"]))
+            char = self.bot.db.upsert_character(
+                channel_id=self.channel_id,
+                user_id=self.owner_id,
+                name=str(data["name"]),
+                race=str(data["race"]),
+                char_class=str(data["char_class"]),
+                max_hp=int(data["max_hp"]),
+                ac=int(data["ac"]),
+                gold=int(data.get("gold", 15)),
+                hit_die=int(data.get("hit_die", 8)),
+                stats={str(k): int(v) for k, v in (data.get("stats") or {}).items()},
+                saving_throws=saves,
+                skills=[str(s) for s in (data.get("skills") or [])],
+                features=[str(f) for f in (data.get("features") or [])],
+                inventory={str(k): int(v) for k, v in (data.get("inventory") or {}).items()},
+                notes=str(data.get("notes") or ""),
+            )
+            embed = build_character_embed(char, self.bot.content)
+            msg = f"✅ <@{self.owner_id}> เลือกตัวละคร **{char.name}** ({data.get('role_tag', char.char_class)}) เข้าร่วมปาร์ตี้แล้ว!"
+            if from_confirm:
+                await target_inter.response.edit_message(content="✅ บันทึกตัวละครใหม่เรียบร้อยแล้ว!", view=None)
+            else:
+                await target_inter.response.edit_message(content="✅ เลือกตัวละครเรียบร้อยแล้ว!", embed=None, view=None)
+            if target_inter.channel is not None:
+                await target_inter.channel.send(content=msg, embed=embed)
+
+        existing = self.bot.db.get_character_by_user(self.channel_id, self.owner_id)
+        if existing:
+            confirm_view = ConfirmActionView(
+                owner_id=self.owner_id,
+                on_confirm=lambda btn_inter: _commit_claim(btn_inter, from_confirm=True),
+                confirm_label="ยืนยันเขียนทับตัวละครเดิม",
+            )
+            await interaction.response.send_message(
+                f"⚠️ คุณมีตัวละคร **{existing.name}** (Lv.{existing.level}, {existing.xp} XP) อยู่แล้ว!\n"
+                "หากยืนยัน ตัวละครเดิมจะถูกรีเซ็ตเป็นตัวละครที่เลือกใหม่ที่ Lv.1 ทันที",
+                view=confirm_view,
+                ephemeral=True,
+            )
+            return
+
+        self.stop()
+        await _commit_claim(interaction, from_confirm=False)
 
 
 class DnDDMBot(discord.Client):
@@ -504,7 +688,7 @@ class DnDDMBot(discord.Client):
                 notes.append(f"⚖️ ชื่อเสียง **{fname}**: `{old_r:+d}` → **`{new_r:+d}`**")
             await interaction.response.send_message("🛠️ **อัปเดตสถานะแคมเปญแล้ว:**\n" + "\n".join(notes))
 
-        @self.tree.command(name="dm_char_edit", description="[DM/Admin] แก้ไขค่า HP, AC, XP, ทอง, Ash-Taint หรือไอเทมของตัวละครโดยตรง")
+        @self.tree.command(name="dm_char_edit", description="[DM/Admin] แก้ไขค่า HP, AC, XP, ทอง, Ash-Taint, สถานะผิดปกติ หรือไอเทมของตัวละครโดยตรง")
         @app_commands.describe(
             character_name="ชื่อตัวละครที่ต้องการแก้",
             hp="ตั้งค่า HP ใหม่",
@@ -512,6 +696,8 @@ class DnDDMBot(discord.Client):
             xp="ตั้งค่า XP ใหม่",
             gold="ตั้งจำนวนทอง (GP) ใหม่",
             ash_taint="ตั้งค่าระดับ Ash-Taint (0-5)",
+            add_condition="เพิ่มสถานะผิดปกติ เช่น Blinded, Frightened, Poisoned",
+            remove_condition="ลบสถานะผิดปกติ (หรือพิมพ์ all เพื่อล้างทั้งหมด)",
             add_item="เพิ่มไอเทม (1 ชิ้น)",
             remove_item="ลบไอเทม (1 ชิ้น)",
         )
@@ -523,6 +709,8 @@ class DnDDMBot(discord.Client):
             xp: app_commands.Range[int, 0, 100000] | None = None,
             gold: app_commands.Range[int, 0, 100000] | None = None,
             ash_taint: app_commands.Range[int, 0, 5] | None = None,
+            add_condition: str | None = None,
+            remove_condition: str | None = None,
             add_item: str | None = None,
             remove_item: str | None = None,
         ) -> None:
@@ -543,6 +731,11 @@ class DnDDMBot(discord.Client):
                     gold=gold,
                     ash_taint=ash_taint,
                 )
+                if add_condition and add_condition.strip():
+                    char, _ = self.db.update_character_condition(interaction.channel_id, char.name, add_condition.strip(), "add")
+                if remove_condition and remove_condition.strip():
+                    act = "clear" if remove_condition.strip().lower() == "all" else "remove"
+                    char, _ = self.db.update_character_condition(interaction.channel_id, char.name, remove_condition.strip(), act)
                 if add_item and add_item.strip():
                     char, _ = self.db.modify_inventory(interaction.channel_id, char.name, add_item.strip(), +1)
                 if remove_item and remove_item.strip():
@@ -554,6 +747,60 @@ class DnDDMBot(discord.Client):
                 content=f"🛠️ แก้ไขข้อมูลตัวละคร **{char.name}** เรียบร้อยแล้ว!",
                 embed=build_character_embed(char, self.content),
             )
+
+        @self.tree.command(name="time", description="ดูวัน/เวลาและช่วงแสงในหุบเขาอาเอเธลวาร์น (DM/Admin เลื่อนเวลาได้พร้อมหักตะเกียงอัตโนมัติ)")
+        @app_commands.describe(
+            advance_hours="[DM/Admin] เลื่อนเวลาไปข้างหน้ากี่ชั่วโมง (เว้นว่างเพื่อดูเวลาปัจจุบัน)",
+            in_mist="อยู่ในเขตหมอกเถ้าหรือไม่ (True = หักชั่วโมงแสงตะเกียงอัตโนมัติ)",
+            is_downtime="เป็นการพักยาว/ทำธุรกิจนอกเนื้อเรื่องหรือไม่ (ทุก 7 วัน Eclipse Clock +1)",
+        )
+        async def time_cmd(
+            interaction: discord.Interaction,
+            advance_hours: app_commands.Range[int, 1, 240] | None = None,
+            in_mist: bool = False,
+            is_downtime: bool = False,
+        ) -> None:
+            if interaction.channel_id is None:
+                return
+            camp = self.db.ensure_campaign(interaction.channel_id)
+            if advance_hours is None:
+                phase, flavor = time_of_day_phase(camp.hour)
+                embed = discord.Embed(
+                    title=f"🕰️ วันที่ {camp.day} • เวลา {camp.hour:02d}:00 น. ({phase})",
+                    description=flavor,
+                    color=discord.Color.dark_blue(),
+                )
+                embed.add_field(name="🏮 แสงตะเกียงอำพัน", value=f"**{camp.lantern_hours} ชั่วโมง**", inline=True)
+                embed.add_field(name="🌑 Eclipse Clock", value=f"**{camp.eclipse_clock}/10**", inline=True)
+                embed.add_field(name="⏳ Downtime สะสม", value=f"{camp.downtime_hours}/168 ชม.", inline=True)
+                await interaction.response.send_message(embed=embed)
+                return
+
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 การเลื่อนเวลาด้วยคำสั่ง `/time` จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ",
+                    ephemeral=True,
+                )
+                return
+
+            res = self.db.advance_time(
+                interaction.channel_id, advance_hours, in_mist=in_mist, is_downtime=is_downtime
+            )
+            lines = [
+                f"🕰️ เลื่อนเวลา **+{advance_hours} ชม.**: วันที่ {res['old_day']} ({res['old_hour']:02d}:00) → "
+                f"**วันที่ {res['day']} เวลา {res['hour']:02d}:00 น.** ({res['phase']})"
+            ]
+            if in_mist:
+                lines.append(f"🏮 แสงตะเกียงอำพันในหมอก: `{res['old_lantern_hours']}` → **`{res['lantern_hours']} ชม.`**")
+                if res["dark_hours"] > 0:
+                    lines.append(
+                        f"⚠️ **ตะเกียงดับในหมอกนาน {res['dark_hours']} ชม.!** สมาชิกทุกคนต้องทอย CON Save (DC 10+T) ต้าน Ash-Taint!"
+                    )
+            if res["downtime_clock_ticks"] > 0:
+                lines.append(
+                    f"🌑 **ครบ Downtime 7 วัน!** นาฬิกาจันทรคราสเดินหน้า **+{res['downtime_clock_ticks']}** → **{res['eclipse_clock']}/10**"
+                )
+            await interaction.response.send_message("\n".join(lines))
 
         @self.tree.command(name="dm_summary", description="สรุปเนื้อเรื่องที่ผ่านมาในห้องนี้และอัปเดตความจำของ DM")
         async def dm_summary(interaction: discord.Interaction) -> None:
@@ -629,10 +876,16 @@ class DnDDMBot(discord.Client):
                 except (KeyError, ValueError) as exc:
                     await interaction.response.send_message(f"⚠️ {exc}", ephemeral=True)
                     return
-                self.db.advance_time(interaction.channel_id, 1)
+                time_res = self.db.advance_time(interaction.channel_id, 1, in_mist=not in_sanctuary)
+                extra = ""
+                if not in_sanctuary:
+                    extra = f"\n• 🏮 แสงตะเกียงในหมอกเหลือ: **{time_res['lantern_hours']} ชม.**"
+                    if time_res["dark_hours"] > 0:
+                        extra += " ⚠️ **ตะเกียงดับ! ต้องทอย CON Save ต้าน Ash-Taint**"
                 await interaction.response.send_message(
                     f"⛺ **{updated.name}** พักสั้น (Short Rest 1 ชม.): ทอย Hit Die `1d{updated.hit_die}` ได้ `{roll_res.total}` + CON `{con_mod:+d}` = ฟื้นฟู **+{heal_amt} HP**\n"
-                    f"• ❤️ HP: `{old_hp}` → **`{new_hp}/{updated.effective_max_hp}`** | Hit Dice คงเหลือ: `{updated.hit_dice_remaining}/{updated.level}`"
+                    f"• ❤️ HP: `{old_hp}` → **`{new_hp}/{updated.effective_max_hp}`** | Hit Dice คงเหลือ: `{updated.hit_dice_remaining}/{updated.level}`\n"
+                    f"• 🕰️ เวลาปัจจุบัน: **วันที่ {time_res['day']} เวลา {time_res['hour']:02d}:00 น.** ({time_res['phase']}){extra}"
                 )
                 return
 
@@ -646,16 +899,21 @@ class DnDDMBot(discord.Client):
             if in_sanctuary:
                 await interaction.response.send_message(
                     f"🌙 ปาร์ตี้พักยาว (**Long Rest 8 ชม.** ในเขต Sanctuary) สำเร็จ! สมาชิก {res['party_count']} คนฟื้นฟู HP เต็มเพดานและฟื้น Hit Dice แล้ว\n"
-                    f"• 🕰️ เวลาปัจจุบัน: **วันที่ {res['day']} เวลา {res['hour']:02d}:00 น.**"
+                    f"• 🕰️ เวลาปัจจุบัน: **วันที่ {res['day']} เวลา {res['hour']:02d}:00 น.** ({res['phase']})"
                 )
             else:
                 enc_roll = roll_dice("1d8")
                 enc_text = self.content.mist_encounter(enc_roll.total)
                 lines = [
                     f"🌫️ ปาร์ตี้พักยาวใน **เขตหมอกเถ้า (8 ชม.)**: ป้องกัน Exhaustion และฟื้น Hit Dice ครึ่งหนึ่ง *(ไม่ฟื้น HP เต็ม)*",
-                    f"• 🕰️ เวลาปัจจุบัน: **วันที่ {res['day']} เวลา {res['hour']:02d}:00 น.** (Long Rest ในหมอกสะสม: {res['mist_long_rests']} ครั้ง)",
+                    f"• 🕰️ เวลาปัจจุบัน: **วันที่ {res['day']} เวลา {res['hour']:02d}:00 น.** ({res['phase']}) | Long Rest ในหมอก: {res['mist_long_rests']} ครั้ง",
+                    f"• 🏮 แสงตะเกียงคงเหลือ: **{res['lantern_hours']} ชม.**",
                     f"• 🎲 **เหตุการณ์กลางคืน (`1d8` = {enc_roll.total}):** {enc_text}",
                 ]
+                if res["dark_hours"] > 0:
+                    lines.append(
+                        f"• ⚠️ **ตะเกียงดับระหว่างคืนนาน {res['dark_hours']} ชม.!** ทุกคนต้องทอย CON Save (DC 10+T) ต้าน Ash-Taint!"
+                    )
                 if res["clock_advanced"]:
                     lines.append(f"• 🌑 **ครบ 2 ครั้งในหมอก! นาฬิกาจันทรคราสเดินหน้า → {res['eclipse_clock']}/10!**")
                 await interaction.response.send_message("\n".join(lines))
@@ -764,21 +1022,35 @@ class DnDDMBot(discord.Client):
                 )
             await interaction.response.send_message(embed=embed)
 
-        @self.tree.command(name="char_preset", description="เลือกหยิบตัวละครเริ่มต้นสำเร็จรูป (7 ตัว 7 สาย) พร้อมสเตตัสและอุปกรณ์ครบชุด")
+        @self.tree.command(name="char_roster", description="เปิดหน้าต่างพรีวิวเทียบตัวละครเริ่มต้นทั้งหมด (ดู Player Card เต็ม + กดปุ่มเลือกได้ทันที)")
+        async def char_roster(interaction: discord.Interaction) -> None:
+            if interaction.channel_id is None:
+                return
+            starters = self.content.starter_characters
+            if not starters:
+                await interaction.response.send_message(
+                    "⚠️ ยังไม่มีตัวละครเริ่มต้นใน `content/starter_characters.yaml`", ephemeral=True
+                )
+                return
+            first = starters[0]
+            preview = _preset_to_preview_character(first, self.content)
+            view = CharacterRosterView(
+                bot=self,
+                channel_id=interaction.channel_id,
+                owner_id=interaction.user.id,
+                initial_preset_id=str(first["id"]),
+            )
+            await interaction.response.send_message(
+                content="🎭 เลือกดู Player Card ของแต่ละสายจากเมนูด้านล่าง แล้วกดปุ่ม **✅ เลือกตัวละครนี้** เพื่อเข้าร่วมปาร์ตี้ได้เลยครับ:",
+                embed=build_character_embed(preview, self.content, is_preview=True),
+                view=view,
+                ephemeral=True,
+            )
+
+        @self.tree.command(name="char_preset", description="เลือกหยิบตัวละครเริ่มต้นสำเร็จรูป (ดึงสดจาก starter_characters.yaml พร้อมกันเลือกซ้ำ)")
         @app_commands.describe(
-            preset="เลือกตัวละครเริ่มต้นที่ต้องการเล่น",
+            preset="เลือกตัวละครเริ่มต้นที่ต้องการเล่น (แนะนำดูพรีวิวเต็มก่อนด้วย /char_roster)",
             custom_name="(ไม่บังคับ) เปลี่ยนชื่อตัวละครเป็นชื่อที่คุณต้องการ",
-        )
-        @app_commands.choices(
-            preset=[
-                app_commands.Choice(name="1. เซราฟิน — Human Paladin (แทงก์สายแสง)", value="seraphine_paladin"),
-                app_commands.Choice(name="2. เว็กซ์ — Tiefling Rogue (ลอบเร้น/ปลดกับดัก)", value="vex_rogue"),
-                app_commands.Choice(name="3. เอลาร่า — High Elf Wizard (จอมเวท/ไขปริศนา)", value="elara_wizard"),
-                app_commands.Choice(name="4. บราเดอร์ โอเรน — Hill Dwarf Cleric (ฮีล/ปราบ Undead)", value="oren_cleric"),
-                app_commands.Choice(name="5. ธอร์น — Wood Elf Ranger (ยิงไกล/นำทางหมอก)", value="thorn_ranger"),
-                app_commands.Choice(name="6. วาร์กัส — Half-Orc Barbarian (สายบู๊/ต้าน Ash-Taint)", value="vargus_barbarian"),
-                app_commands.Choice(name="7. โครา — Half-Elf Bard (เจรจา 3 ฝ่าย/บัฟเพื่อน)", value="cora_bard"),
-            ]
         )
         async def char_preset(
             interaction: discord.Interaction, preset: str, custom_name: str = ""
@@ -788,19 +1060,29 @@ class DnDDMBot(discord.Client):
             data = self.content.get_starter_character(preset)
             if not data:
                 await interaction.response.send_message(
-                    f"⚠️ ไม่พบตัวละครเริ่มต้น `{preset}` ใน `content/starter_characters.yaml`", ephemeral=True
+                    f"⚠️ ไม่พบตัวละครเริ่มต้น `{preset}` ใน `content/starter_characters.yaml` (ลองเปิดดูด้วย `/char_roster`)",
+                    ephemeral=True,
                 )
                 return
 
             channel_id = interaction.channel_id
             user_id = interaction.user.id
+            chosen_name = custom_name.strip() or str(data["name"])
+
+            taken = self.db.find_character_by_name(channel_id, chosen_name)
+            if taken and taken.user_id != user_id:
+                await interaction.response.send_message(
+                    f"🔒 ตัวละคร **{taken.name}** ถูกเพื่อนในห้องเลือกไปแล้วครับ! กรุณาเลือกสายอื่น หรือใส่ `custom_name` เพื่อตั้งชื่อใหม่",
+                    ephemeral=True,
+                )
+                return
 
             async def _apply_preset(target_inter: discord.Interaction, from_button: bool = False) -> None:
                 saves = self.content.saving_throws_for_class(str(data["char_class"]))
                 char = self.db.upsert_character(
                     channel_id=channel_id,
                     user_id=user_id,
-                    name=custom_name.strip() or str(data["name"]),
+                    name=chosen_name,
                     race=str(data["race"]),
                     char_class=str(data["char_class"]),
                     max_hp=int(data["max_hp"]),
@@ -839,6 +1121,27 @@ class DnDDMBot(discord.Client):
                 return
 
             await _apply_preset(interaction, from_button=False)
+
+        @char_preset.autocomplete("preset")
+        async def char_preset_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            query = current.strip().lower()
+            taken_names = (
+                {c.name.strip().lower() for c in self.db.list_characters(interaction.channel_id)}
+                if interaction.channel_id
+                else set()
+            )
+            results: list[app_commands.Choice[str]] = []
+            for idx, data in enumerate(self.content.starter_characters, start=1):
+                pid = str(data["id"])
+                cname = str(data["name"])
+                role = str(data.get("role_tag") or data.get("char_class") or "")
+                lock = "🔒 " if cname.strip().lower() in taken_names else ""
+                label = f"{idx}. {lock}{cname} — {data.get('race', '')} {data.get('char_class', '')} ({role})"[:100]
+                if not query or query in label.lower() or query in pid.lower():
+                    results.append(app_commands.Choice(name=label, value=pid))
+            return results[:25]
 
         @self.tree.command(name="char_create", description="สร้างตัวละครเอง (ระบบคำนวณสเตตัส HP, AC, Saving Throws และสกิลตามอาชีพอัตโนมัติ)")
         @app_commands.describe(
@@ -880,6 +1183,7 @@ class DnDDMBot(discord.Client):
                 saves = self.content.saving_throws_for_class(char_class)
                 skills = list(spec.get("default_skills") or [])
                 features = self.content.features_for_class_level(char_class, 1)
+                default_inv = self.content.default_inventory_for_class(char_class)
 
                 char = self.db.upsert_character(
                     channel_id=channel_id,
@@ -894,6 +1198,7 @@ class DnDDMBot(discord.Client):
                     saving_throws=saves,
                     skills=skills,
                     features=features,
+                    inventory=default_inv,
                     notes=notes,
                 )
                 embed = build_character_embed(char, self.content)
@@ -1084,11 +1389,12 @@ class DnDDMBot(discord.Client):
             )
             if campaign:
                 clock_label, clock_effect = eclipse_clock_info(campaign.eclipse_clock)
+                phase_label, _ = time_of_day_phase(campaign.hour)
                 bar = "🌑" * campaign.eclipse_clock + "🌕" * (10 - campaign.eclipse_clock)
                 embed.add_field(
                     name="🗺️ สถานการณ์ปัจจุบัน",
                     value=truncate_text(
-                        f"**วัน/เวลา:** วันที่ {campaign.day} เวลา {campaign.hour:02d}:00 น.\n"
+                        f"**วัน/เวลา:** วันที่ {campaign.day} เวลา {campaign.hour:02d}:00 น. ({phase_label})\n"
                         f"**สถานที่:** {campaign.location}\n"
                         f"**บรรยากาศ:** {campaign.mood}\n"
                         f"**เควสต์หลัก:** {campaign.active_quest}"
@@ -1114,6 +1420,7 @@ class DnDDMBot(discord.Client):
                 lines = [
                     f"• **{c.name}** ({c.race} {c.char_class} Lv.{c.level}) — "
                     f"❤️ {c.hp}/{c.effective_max_hp} | 🛡️ AC {c.ac} | 🌫️ Taint {c.ash_taint}/5 | ⭐ {c.xp} XP | 🪙 {c.gold} GP"
+                    + (f" | ⚠️ {', '.join(c.conditions)}" if c.conditions else "")
                     for c in chars
                 ]
                 embed.add_field(name="👥 สมาชิกปาร์ตี้", value=truncate_text("\n".join(lines)), inline=False)
