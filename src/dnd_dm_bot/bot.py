@@ -688,10 +688,11 @@ class CharacterRosterView(discord.ui.View):
 class DnDDMBot(discord.Client):
     """Main Discord client with Slash Commands and per-channel locking."""
 
-    def __init__(self, config: BotConfig) -> None:
+    def __init__(self, config: BotConfig, enable_message_content: bool = True) -> None:
         intents = discord.Intents.default()
-        intents.message_content = True
+        intents.message_content = enable_message_content
         super().__init__(intents=intents)
+        self.message_content_enabled = enable_message_content
 
         self.config = config
         self.tree = app_commands.CommandTree(self)
@@ -782,7 +783,7 @@ class DnDDMBot(discord.Client):
                 await interaction.followup.send(content=chunk)
 
     def _register_commands(self) -> None:
-        @self.tree.command(name="dm_setup_server", description="[Admin] ให้บอทสร้าง Role DM/Player, หมวด Dungeon and Dragon, ห้องทั้ง 5 ห้อง และปักหมุดกติกาให้อัตโนมัติ")
+        @self.tree.command(name="dm_setup_server", description="[Admin] สร้าง Role DM/Player, ห้อง D&D ทั้ง 5 ห้อง และปักหมุดกติกาอัตโนมัติ")
         @app_commands.describe(
             category_name="ชื่อหมวดหมู่ห้อง (ค่าเริ่มต้น: Dungeon and Dragon — หากมีอยู่แล้วจะใช้หมวดเดิม)",
             repost_pins="True = โพสต์และปักหมุดการ์ดกติกา/โพย DM ซ้ำแม้ห้องมีอยู่แล้ว",

@@ -85,3 +85,25 @@ def test_delete_campaign_cascades_cleanly(tmp_path: Path) -> None:
     assert db.get_campaign(999) is None
     assert db.list_characters(999) == []
     assert db.count_messages(999) == 0
+
+
+def test_all_slash_commands_respect_discord_100_char_limit(tmp_path: Path) -> None:
+    from dnd_dm_bot.bot import DnDDMBot
+    from dnd_dm_bot.config import BotConfig
+
+    project_root = Path(__file__).resolve().parent.parent
+    cfg = BotConfig(
+        discord_token="dummy",
+        gemini_api_key="",
+        database_path=tmp_path / "cmd_check.db",
+        content_dir=project_root / "content",
+    )
+    bot = DnDDMBot(cfg)
+    cmds = bot.tree.get_commands()
+    assert len(cmds) >= 25
+    for cmd in cmds:
+        assert len(cmd.description) <= 100, f"{cmd.name} description too long ({len(cmd.description)})"
+        for p in cmd.parameters:
+            assert len(p.description) <= 100, f"{cmd.name}.{p.name} description too long"
+            for ch in p.choices:
+                assert len(ch.name) <= 100, f"{cmd.name}.{p.name} choice too long"

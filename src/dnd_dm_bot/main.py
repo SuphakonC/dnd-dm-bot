@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import sys
 
+import discord
+
 from .bot import DnDDMBot
 from .config import load_config
 
@@ -30,8 +32,17 @@ def main() -> None:
             "(ทอยเต๋า, การ์ดตัวละคร, แผนที่, ระบบเวลา, /dm_start human_dm:True ใช้ได้ครบทั้งหมด!)"
         )
 
-    bot = DnDDMBot(config)
-    bot.run(config.discord_token)
+    try:
+        bot = DnDDMBot(config, enable_message_content=True)
+        bot.run(config.discord_token)
+    except discord.errors.PrivilegedIntentsRequired:
+        logging.warning(
+            "ยังไม่ได้เปิด 'Message Content Intent' ใน Discord Developer Portal — "
+            "กำลังเชื่อมต่อใหม่ด้วยโหมด Slash Commands (ทุกคำสั่ง /dm_*, /char_*, /roll, /map ใช้งานได้ครบ 100%! "
+            "หากต้องการใช้โหมด Auto-DM อ่านแชทธรรมดา ให้เปิด Message Content Intent ใน Developer Portal -> Bot)"
+        )
+        bot = DnDDMBot(config, enable_message_content=False)
+        bot.run(config.discord_token)
 
 
 if __name__ == "__main__":

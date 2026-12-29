@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 class BotConfig:
     discord_token: str
     gemini_api_key: str
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     discord_guild_id: int | None = None
     database_path: Path = Path("data/dnd_bot.db")
     content_dir: Path = Path("content")
@@ -26,7 +26,7 @@ def load_config(env_file: str | Path | None = None) -> BotConfig:
 
     discord_token = os.getenv("DISCORD_TOKEN", "").strip()
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
     guild_raw = os.getenv("DISCORD_GUILD_ID", "").strip()
     discord_guild_id = int(guild_raw) if guild_raw.isdigit() else None
