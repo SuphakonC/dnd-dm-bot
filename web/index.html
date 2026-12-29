@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>สุริยันดับใต้หุบผาคริสตัล — Interactive Campaign Hub &amp; VTT v2</title>
+  <title>สุริยันดับใต้หุบผาคริสตัล — Interactive VTT &amp; DM Hub v3</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -14,52 +14,85 @@
       --muted: #98a2b8;
       --gold: #eab308;
       --danger: #ef4444;
+      --ok: #22c55e;
+      --purple: #a855f7;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 16px;
+      margin: 0; padding: 14px;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
     }
-    .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    body.stream-mode { padding: 8px; }
+    body.stream-mode .hide-in-stream { display: none !important; }
+    body.stream-mode .wrap { max-width: 100%; gap: 8px; }
+    body.stream-mode .map-layout { grid-template-columns: 1fr; }
+    body.player-view { padding: 8px; overflow-x: hidden; }
+
+    .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
     .inner { background: var(--card-inner); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .between { justify-content: space-between; }
     .muted { color: var(--muted); font-size: 12px; }
     .pill { padding: 4px 10px; border-radius: 999px; background: var(--card-inner); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+    .pill.accent { border-color: var(--gold); color: #fde047; }
     button {
       cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
       background: var(--card-inner); color: var(--text); padding: 6px 11px;
-      font-size: 12px; font-weight: 600; transition: opacity .15s, border-color .15s;
+      font-size: 12px; font-weight: 600; transition: opacity .15s, border-color .15s, background .15s;
     }
     button:hover { border-color: var(--gold); }
     button.primary { background: var(--gold); color: #111; border-color: var(--gold); }
+    button.active-tool { background: rgba(234,179,8,.18); border-color: var(--gold); color: #fef08a; }
     button.danger { border-color: var(--danger); color: #fca5a5; }
-    button.danger:hover { background: rgba(239,68,68,.15); border-color: var(--danger); }
+    button.danger:hover { background: rgba(239,68,68,.16); border-color: var(--danger); }
     button.mini { padding: 3px 8px; font-size: 11px; }
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 5px 8px; font-size: 12px;
+    }
     .hidden { display: none !important; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
-    .map-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
-    @media (max-width: 860px) { .map-layout { grid-template-columns: 1fr; } }
-    .map-stage { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); user-select: none; touch-action: none; background: #090b10; }
+    .map-layout { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
+    @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+
+    .drawer-box {
+      background: var(--card-inner); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      animation: fadeSlide .14s ease-out;
+    }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .map-stage {
+      position: relative; border-radius: 10px; overflow: hidden;
+      border: 1px solid var(--border); user-select: none; touch-action: none; background: #090b10;
+    }
     .map-stage > img { width: 100%; height: auto; display: block; pointer-events: none; }
-    .token-layer { position: absolute; inset: 0; }
+    .fog-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 25; pointer-events: none;
+    }
+    .fog-canvas.painting { pointer-events: auto; cursor: crosshair; z-index: 45; }
+    .token-layer { position: absolute; inset: 0; z-index: 30; }
+
     .pal-btn {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 3px 10px 3px 4px; border-radius: 999px;
-      background: var(--card-inner); border: 1px solid var(--border); color: var(--text);
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
     }
     .pal-btn.active { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(234,179,8,.45); background: #232838; }
-    .pal-btn img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; display: block; background: #0b0d12; }
+    .pal-btn img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: block; background: #0b0d12; }
+
     .vtt-token {
       position: absolute; transform: translate(-50%, -50%);
       display: flex; flex-direction: column; align-items: center;
-      cursor: grab; touch-action: none; z-index: 10;
+      cursor: grab; touch-action: none; z-index: 32;
     }
     .vtt-token:active { cursor: grabbing; z-index: 60; }
     .vtt-token.selected { z-index: 50; }
+    .vtt-token.dm-hidden { opacity: 0.48; filter: grayscale(0.35); }
     .vtt-disc {
       border-radius: 50%; overflow: hidden; background: #0b0d12;
       box-shadow: 0 4px 12px rgba(0,0,0,.78); transition: transform .12s ease;
@@ -76,6 +109,21 @@
       font-size: 10px; line-height: 16px; font-weight: 800; color: #fff;
       border: 1.5px solid #0b0d12; pointer-events: none;
     }
+    .vtt-eye {
+      position: absolute; top: -4px; left: -6px; padding: 0 4px; border-radius: 999px;
+      font-size: 10px; line-height: 16px; background: #1e1b4b; border: 1px solid #a855f7;
+      pointer-events: none;
+    }
+
+    .init-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+      font-size: 12px;
+    }
+    .init-item.active-turn {
+      border-color: var(--gold); background: rgba(234,179,8,.14);
+      box-shadow: 0 0 0 1px rgba(234,179,8,.45);
+    }
     .clock-bars { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 10px 0; }
     .clock-cell { height: 22px; border-radius: 5px; border: 1px solid var(--border); background: var(--card-inner); }
     .clock-cell.on { background: var(--gold); border-color: var(--gold); }
@@ -86,11 +134,34 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="card row between">
+  <!-- DEDICATED PLAYER-ONLY VIEW (For Discord Screen Share) -->
+  <div id="player-shell" class="wrap hidden" style="max-width:100%">
+    <header class="card row between" style="padding:8px 14px">
+      <div class="row">
+        <strong id="pv-map-title" style="font-size:15px">🗺️ แผนที่แคมเปญ</strong>
+        <span id="pv-turn-banner" class="pill accent hidden"></span>
+      </div>
+      <div class="row">
+        <span id="pv-time" class="pill">วันที่ 1 • 20:00 น.</span>
+        <span id="pv-clock" class="pill">Eclipse 0/10</span>
+        <span id="pv-lantern" class="pill">ตะเกียง 6 ชม.</span>
+      </div>
+    </header>
+    <div style="display:flex;justify-content:center">
+      <div id="pv-stage" class="map-stage" style="width:100%;max-width:1360px">
+        <img id="pv-image" src="" alt="Map" />
+        <div id="pv-tokens" class="token-layer"></div>
+        <canvas id="pv-fog" class="fog-canvas" width="640" height="480"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN DM / CAMPAIGN HUB SHELL -->
+  <div id="dm-shell" class="wrap">
+    <header class="card row between hide-in-stream">
       <div>
-        <div style="font-size:18px;font-weight:800">🐉 สุริยันดับใต้หุบผาคริสตัล — The Shattered Sun of Aethel-Varn</div>
-        <div class="muted">Web Companion &amp; VTT Board (7 แผนที่ + 15 ภาพหมากผู้เล่น/มอนสเตอร์) • ใช้งานร่วมกับบอท Discord ได้ทันที</div>
+        <div style="font-size:17px;font-weight:800">🐉 สุริยันดับใต้หุบผาคริสตัล — The Shattered Sun of Aethel-Varn</div>
+        <div class="muted">VTT Board v3 • ถาดหมากพับเก็บกันสปอยล์ • หมอกบังแผนที่ (Fog of War) • ลำดับเทิร์น • ซิงก์หน้าต่างผู้เล่นสด</div>
       </div>
       <div class="row">
         <span id="hdr-time" class="pill">วันที่ 1 • 20:00 น.</span>
@@ -100,42 +171,152 @@
       </div>
     </header>
 
-    <nav class="row">
-      <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่ &amp; หมาก VTT (7 ใบ)</button>
-      <button data-tab="trackers" class="tab-btn">🌑 ตัวคุมระบบ &amp; ทอยเต๋า</button>
-      <button data-tab="heroes" class="tab-btn">🛡️ ผู้เล่น 7 สาย</button>
-      <button data-tab="monsters" class="tab-btn">👹 มอนสเตอร์ &amp; บอส</button>
-      <button data-tab="dm" class="tab-btn">🔒 ฉากบัง DM (Spoiler)</button>
+    <nav class="row between hide-in-stream">
+      <div class="row">
+        <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่ &amp; หมาก VTT (7 ใบ)</button>
+        <button data-tab="trackers" class="tab-btn">🌑 ตัวคุมระบบ &amp; ทอยเต๋า</button>
+        <button data-tab="heroes" class="tab-btn">🛡️ ผู้เล่น 7 สาย</button>
+        <button data-tab="monsters" class="tab-btn">👹 มอนสเตอร์ &amp; บอส</button>
+        <button data-tab="dm" class="tab-btn">🔒 ฉากบัง DM (Spoiler)</button>
+      </div>
+      <div class="row">
+        <button id="btn-open-player-win" class="primary">📺 เปิดหน้าต่างผู้เล่น (แชร์ Discord)</button>
+      </div>
     </nav>
 
-    <!-- TAB 1: MAPS & VISUAL VTT TOKENS -->
+    <!-- TAB 1: MAPS & VISUAL VTT -->
     <section id="tab-maps" class="tab-panel card" style="display:flex;flex-direction:column;gap:10px">
+      <!-- Top Row: Map Selector + Stream/Preview Controls -->
       <div class="row between">
         <div class="row" id="map-selector"></div>
         <div class="row">
-          <span class="muted">ขนาดหมาก:</span>
-          <button data-sz="36" class="sz-btn mini">เล็ก</button>
-          <button data-sz="48" class="sz-btn mini primary">กลาง</button>
-          <button data-sz="62" class="sz-btn mini">ใหญ่</button>
+          <button id="btn-player-preview" title="ดูมุมมองผู้เล่น (หมอกทึบ + ซ่อนหมากลับ)">👁️ มุมผู้เล่น</button>
+          <button id="btn-stream-mode" title="ซ่อนหัวเว็บและแถบข้างเพื่อให้แผนที่เต็มจอ">🖥️ โหมดสตรีมเต็มจอ</button>
         </div>
       </div>
 
-      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px">
-        <div class="row" id="hero-palette"></div>
-        <div class="row" id="monster-palette"></div>
+      <!-- Compact Collapsible Drawer Bar (All Trays Folded by Default — Anti-Spoiler!) -->
+      <div class="row between" style="border-top:1px solid var(--border);padding-top:9px">
+        <div class="row">
+          <button data-drawer="heroes" class="drawer-btn">🛡️ หมากผู้เล่น (8) ▾</button>
+          <button data-drawer="monsters" class="drawer-btn">👹 หมากมอน/บอส ▾</button>
+          <button data-drawer="fog" class="drawer-btn">🌫️ หมอกบังแผนที่ <span id="fog-badge" class="muted"></span> ▾</button>
+          <button data-drawer="init" class="drawer-btn">⚔️ ลำดับเทิร์น <span id="init-badge" class="muted"></span> ▾</button>
+          <span id="active-brush-pill" class="pill accent">กำลังเลือก: —</span>
+        </div>
+        <div class="row">
+          <button id="btn-undo-token" class="mini">↩️ ย้อนหมาก</button>
+          <button id="btn-clear-tokens" class="mini">🧹 ล้างหน้านี้</button>
+          <button id="btn-clear-all-tokens" class="mini danger">🗑️ ล้างทุกแมพ</button>
+        </div>
+      </div>
+
+      <!-- DRAWER A: HERO TOKENS (Collapsed by Default) -->
+      <div id="drawer-heroes" class="drawer-box hidden">
         <div class="row between">
           <div class="row">
-            <button id="btn-spawn-party" class="primary">🛡️ วางปาร์ตี้ 4 คน</button>
-            <button id="btn-spawn-encounter">⚔️ วางมอนสเตอร์ประจำแมพ</button>
+            <strong>🛡️ ถาดหมากผู้เล่น 7 อาชีพ + ตะเกียงอำพัน</strong>
+            <span class="muted">(คลิกเลือกแล้วจิ้มบนแผนที่เพื่อวาง)</span>
           </div>
           <div class="row">
-            <button id="btn-undo-token">↩️ ย้อนหมาก</button>
-            <button id="btn-clear-tokens">🧹 ล้างหมากหน้านี้</button>
-            <button id="btn-clear-all-tokens" class="danger">🗑️ ล้างหมากทุกแมพ</button>
+            <span class="muted">ขนาดหมาก:</span>
+            <button data-sz="36" class="sz-btn mini">เล็ก</button>
+            <button data-sz="48" class="sz-btn mini primary">กลาง</button>
+            <button data-sz="62" class="sz-btn mini">ใหญ่</button>
+            <button id="btn-spawn-party" class="mini primary">🛡️ วางปาร์ตี้ 4 คน</button>
+            <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
           </div>
+        </div>
+        <div class="row" id="hero-palette"></div>
+      </div>
+
+      <!-- DRAWER B: MONSTER & BOSS TOKENS (Collapsed by Default + Boss Spoiler Fold!) -->
+      <div id="drawer-monsters" class="drawer-box hidden">
+        <div class="row between">
+          <div class="row">
+            <strong>👹 ถาดหมากมอนสเตอร์ (DM)</strong>
+            <label class="row muted" style="gap:4px;cursor:pointer">
+              <input id="chk-auto-fold" type="checkbox" checked /> พับเก็บอัตโนมัติหลังเลือก
+            </label>
+            <label class="row muted" style="gap:4px;cursor:pointer">
+              <input id="chk-place-hidden" type="checkbox" /> วางแบบซ่อนจากผู้เล่น (🙈)
+            </label>
+          </div>
+          <div class="row">
+            <button id="btn-spawn-encounter" class="mini">⚔️ วางมอนประจำแมพ</button>
+            <button id="btn-toggle-bosses" class="mini">👑 กางหมากบอส (Act I–IV) ▾</button>
+            <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
+          </div>
+        </div>
+        <div class="row" id="minion-palette"></div>
+        <div id="boss-palette-wrap" class="hidden" style="border-top:1px dashed var(--border);padding-top:8px">
+          <div class="row" id="boss-palette"></div>
         </div>
       </div>
 
+      <!-- DRAWER C: FOG OF WAR CONTROLS -->
+      <div id="drawer-fog" class="drawer-box hidden">
+        <div class="row between">
+          <div class="row">
+            <strong>🌫️ หมอกบังแผนที่ (Fog of War)</strong>
+            <button id="btn-fog-toggle" class="mini">เปิดใช้งานหมอก</button>
+            <button data-fogmode="off" class="fog-mode-btn mini primary">🖱️ เดินหมากปกติ</button>
+            <button data-fogmode="reveal" class="fog-mode-btn mini">🔦 พู่กันเปิดหมอก</button>
+            <button data-fogmode="hide" class="fog-mode-btn mini">🌑 พู่กันปิดหมอก</button>
+          </div>
+          <div class="row">
+            <span class="muted">หัวพู่กัน:</span>
+            <button data-fogs="1.2" class="fog-sz-btn mini">เล็ก</button>
+            <button data-fogs="2.3" class="fog-sz-btn mini primary">กลาง</button>
+            <button data-fogs="3.8" class="fog-sz-btn mini">ใหญ่</button>
+            <button id="btn-fog-cover" class="mini">🌑 คลุมทั้งแมพ</button>
+            <button id="btn-fog-reveal-all" class="mini">☀️ เปิดทั้งหมด</button>
+            <button id="btn-fog-undo" class="mini">↩️ ย้อนหมอก</button>
+            <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
+          </div>
+        </div>
+        <div class="muted">💡 บนจอ DM หมอกจะโปร่งแสงให้เห็นห้องด้านล่าง ส่วนบน <strong>📺 หน้าต่างผู้เล่น</strong> หรือ <strong>👁️ มุมผู้เล่น</strong> หมอกจะทึบสนิท 100% และซ่อนมอนสเตอร์ที่อยู่ในหมอกอัตโนมัติ!</div>
+      </div>
+
+      <!-- DRAWER D: INITIATIVE TRACKER -->
+      <div id="drawer-init" class="drawer-box hidden">
+        <div class="row between">
+          <div class="row">
+            <strong>⚔️ กระดานลำดับเทิร์น (Initiative Tracker)</strong>
+            <span id="init-round-pill" class="pill accent">รอบที่ 1</span>
+            <button id="btn-init-pull" class="mini primary">⚡ ดึงหมากในแมพนี้ + ทอย Init</button>
+            <button id="btn-init-prev" class="mini">◀ ย้อน</button>
+            <button id="btn-init-next" class="mini primary">▶ เทิร์นถัดไป</button>
+          </div>
+          <div class="row">
+            <button id="btn-init-reset" class="mini danger">↺ ล้างคิวเทิร์น</button>
+            <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
+          </div>
+        </div>
+        <div class="row">
+          <input id="init-name" type="text" placeholder="ชื่อตัวละคร / มอนสเตอร์..." style="width:180px" />
+          <input id="init-val" type="number" placeholder="Init" style="width:72px" />
+          <select id="init-side">
+            <option value="hero">🛡️ ฝ่ายผู้เล่น</option>
+            <option value="monster">👹 ฝ่ายศัตรู</option>
+          </select>
+          <button id="btn-init-add" class="mini">+ เพิ่มเข้าคิว</button>
+        </div>
+        <div id="init-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px"></div>
+      </div>
+
+      <!-- LIVE ACTIVE TURN BANNER (Shows cleanly during combat even when drawer is folded!) -->
+      <div id="combat-strip" class="inner row between hidden" style="padding:6px 10px;border-color:var(--gold)">
+        <div class="row">
+          <strong id="combat-strip-text" style="color:#fde047;font-size:13px"></strong>
+        </div>
+        <div class="row">
+          <button class="mini" onclick="stepInit(-1)">◀ ย้อน</button>
+          <button class="mini primary" onclick="stepInit(1)">▶ เทิร์นถัดไป</button>
+        </div>
+      </div>
+
+      <!-- SELECTED TOKEN INSPECTOR -->
       <div id="token-inspector" class="inner row between hidden">
         <div class="row">
           <img id="insp-img" src="" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid var(--gold)" />
@@ -145,7 +326,8 @@
           </div>
         </div>
         <div class="row">
-          <span class="muted">HP หมาก:</span>
+          <button id="insp-hide-toggle" class="mini">🙈 ซ่อนจากผู้เล่น</button>
+          <span class="muted">HP:</span>
           <button id="insp-hp-m5" class="mini">-5</button>
           <button id="insp-hp-m1" class="mini">-1</button>
           <strong id="insp-hp-val" style="min-width:54px;text-align:center"></strong>
@@ -156,19 +338,23 @@
         </div>
       </div>
 
+      <!-- MAP STAGE + LEGEND -->
       <div class="map-layout">
         <div id="map-stage" class="map-stage">
           <img id="map-image" src="" alt="Map" />
           <div id="token-layer" class="token-layer"></div>
+          <canvas id="fog-canvas" class="fog-canvas" width="640" height="480"></canvas>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="hide-in-stream" style="display:flex;flex-direction:column;gap:10px">
           <div class="inner">
             <div id="map-title" style="font-weight:700"></div>
             <div id="map-sub" class="muted" style="margin-bottom:8px"></div>
             <ul id="map-legend"></ul>
           </div>
           <div class="inner muted">
-            <strong style="color:var(--text)">💡 วิธีบังคับหมาก:</strong> เลือกหมากด้านบนแล้วคลิกบนแผนที่เพื่อวาง • ลากเพื่อเดินช่องกริด 5 ฟุต • คลิกหมากเพื่อปรับ HP • ดับเบิลคลิกเพื่อลบ (เซฟอัตโนมัติในเบราว์เซอร์)
+            <strong style="color:var(--text)">🔒 วิธีแชร์จอไม่ให้ผู้เล่นเห็นสปอยล์:</strong>
+            <br>1. กด <strong>📺 เปิดหน้าต่างผู้เล่น</strong> แล้วแชร์เฉพาะหน้าต่างนั้นใน Discord (หรือใช้ <strong>🖥️ โหมดสตรีมเต็มจอ</strong> + พับถาดหมากไว้)
+            <br>2. เปิด <strong>🌫️ หมอกบังแผนที่</strong> แล้วกดคลุมทั้งแมพ มอนสเตอร์ในหมอกจะหายจากจอผู้เล่นจนกว่า DM จะปัดเปิดห้อง!
           </div>
         </div>
       </div>
@@ -252,9 +438,12 @@
 
     <!-- TAB 4: MONSTERS & BOSSES -->
     <section id="tab-monsters" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:12px">
-      <div class="card">
-        <strong>👹 สารานุกรมมอนสเตอร์ &amp; บอส (Bestiary + หมาก VTT)</strong>
-        <div class="muted">กด "📍 วางลงแมพ" เพื่อวางหมากมอนสเตอร์พร้อม HP เต็มลงกระดานแผนที่ปัจจุบันทันที</div>
+      <div class="card row between">
+        <div>
+          <strong>👹 สารานุกรมมอนสเตอร์ &amp; บอส (DM Bestiary)</strong>
+          <div class="muted">ซ่อนรายการบอสไว้ก่อนเพื่อกันสปอยล์หากเปิดแท็บนี้ระหว่างแชร์หน้าจอ</div>
+        </div>
+        <button id="btn-bestiary-boss-toggle" class="primary">👑 เปิดดูข้อมูลบอสใหญ่ (มีสปอยล์)</button>
       </div>
       <div id="monsters-grid" class="grid-3"></div>
     </section>
@@ -306,6 +495,11 @@
   </div>
 
   <script>
+    const IS_PLAYER_VIEW = new URLSearchParams(location.search).get('view') === 'player';
+    const FOG_COLS = 32, FOG_ROWS = 24, FOG_LEN = FOG_COLS * FOG_ROWS;
+    const FOG_ALL_COVERED = '1'.repeat(FOG_LEN);
+    const FOG_ALL_CLEAR = '0'.repeat(FOG_LEN);
+
     const MAPS = [
       { id:'regional', label:'🗺️ ภูมิภาค Aethel-Varn', title:'แผนที่ภูมิภาค: หุบเขาอาเอเธลวาร์น', sub:'Pointcrawl Regional Map • 1 ขีด ≈ 1 วันเดินเท้า', img:'../assets/maps/regional_map.jpg', legend:['[A] Ivory Spire — หอคอยศิลาขาว (Act IV)','[B] Mirrorgate — เมืองหลวง Sanctuary (Act II)','[C] Wick-End — หมู่บ้านด่านโคมดับ (จุดเริ่ม Act I)','[D] Astral Vault — หอสังเกตการณ์ดาวตก (Act III)','[E] Ash Lake — ทะเลสาบเถ้า (สมุนไพรลด Taint)','[F] Ash-Cleft Wilds — ป่าหุบผาเพลิง','[G] Iron-Mine Ruins — เหมืองเหล็กเก่า (สาย 2B)','[H] Sunken Reliquary — สุสานใต้โบสถ์แสงจาง (Act I)'], encounter:[{presetId:'lan',x:35,y:62}] },
       { id:'mirrorgate', label:'🏰 เมือง Mirrorgate', title:'เมืองหลวง: นครากระจกเงา', sub:'เมืองกำแพงหิน 3 ชั้น ศูนย์กลางการเมือง 3 ขั้วอำนาจ', img:'../assets/maps/mirrorgate_map.jpg', legend:['[1] Sun Temple','[2] Purification Well (ล้าง Ash-Taint)','[3] Lantern Guild Hall (โคริน)','[4] The Glass Archive (หอสมุดกระจก)','[5] Central Plaza','[6] Forge & Oil Works','[7] Warm Cinder Tavern','[8] Whisper Alley (ตรอกลับ Mirror-Bound)'], encounter:[{presetId:'arkas',x:50,y:24}] },
@@ -317,21 +511,21 @@
     ];
 
     const TOKEN_PRESETS = [
-      { id:'ser', group:'hero', label:'เซราฟิน', role:'Paladin', maxHp:12, ac:16, ring:'#eab308', img:'../assets/tokens/seraphine.jpg' },
-      { id:'vex', group:'hero', label:'เว็กซ์', role:'Rogue', maxHp:9, ac:14, ring:'#6366f1', img:'../assets/tokens/vex.jpg' },
-      { id:'ela', group:'hero', label:'เอลาร่า', role:'Wizard', maxHp:7, ac:12, ring:'#a855f7', img:'../assets/tokens/elara.jpg' },
-      { id:'ore', group:'hero', label:'โอเรน', role:'Cleric', maxHp:11, ac:16, ring:'#f59e0b', img:'../assets/tokens/oren.jpg' },
-      { id:'tho', group:'hero', label:'ธอร์น', role:'Ranger', maxHp:11, ac:14, ring:'#22c55e', img:'../assets/tokens/thorn.svg' },
-      { id:'var', group:'hero', label:'วาร์กัส', role:'Barbarian', maxHp:15, ac:14, ring:'#ef4444', img:'../assets/tokens/vargus.jpg' },
-      { id:'cor', group:'hero', label:'โครา', role:'Bard', maxHp:9, ac:13, ring:'#ec4899', img:'../assets/tokens/cora.jpg' },
-      { id:'lan', group:'hero', label:'ตะเกียง', role:'แสงอำพัน 30 ft.', maxHp:null, ac:null, ring:'#fbbf24', img:'../assets/tokens/lantern.svg' },
-      { id:'skeleton', group:'monster', label:'โครงกระดูก', role:'CR 1/4 • AC 13', maxHp:13, ac:13, ring:'#9ca3af', img:'../assets/tokens/skeleton.svg' },
-      { id:'ash_husk', group:'monster', label:'Ash-Husk', role:'CR 1/2 • AC 9', maxHp:22, ac:9, ring:'#dc2626', img:'../assets/tokens/ash_husk.jpg' },
-      { id:'shadow', group:'monster', label:'เงา / Shadow', role:'CR 1/4–1/2 • AC 12', maxHp:12, ac:12, ring:'#9333ea', img:'../assets/tokens/shadow.jpg' },
-      { id:'kaelen', group:'monster', label:'บอส คาเอเลน', role:'Act I Boss • AC 12', maxHp:32, ac:12, ring:'#f97316', img:'../assets/tokens/kaelen.svg' },
-      { id:'brass_sentinel', group:'monster', label:'Brass Sentinel', role:'Act III Boss • AC 16', maxHp:75, ac:16, ring:'#facc15', img:'../assets/tokens/brass_sentinel.svg' },
-      { id:'arkas', group:'monster', label:'อาร์คัส', role:'Act IV P1 • AC 15', maxHp:68, ac:15, ring:'#ef4444', img:'../assets/tokens/arkas.svg' },
-      { id:'vaelkor', group:'monster', label:"วาเอล'คอร์", role:'Final Boss • AC 15', maxHp:110, ac:15, ring:'#c084fc', img:'../assets/tokens/vaelkor.svg' }
+      { id:'ser', group:'hero', boss:false, label:'เซราฟิน', role:'Paladin', initMod:0, maxHp:12, ac:16, ring:'#eab308', img:'../assets/tokens/seraphine.jpg' },
+      { id:'vex', group:'hero', boss:false, label:'เว็กซ์', role:'Rogue', initMod:3, maxHp:9, ac:14, ring:'#6366f1', img:'../assets/tokens/vex.jpg' },
+      { id:'ela', group:'hero', boss:false, label:'เอลาร่า', role:'Wizard', initMod:2, maxHp:7, ac:12, ring:'#a855f7', img:'../assets/tokens/elara.jpg' },
+      { id:'ore', group:'hero', boss:false, label:'โอเรน', role:'Cleric', initMod:0, maxHp:11, ac:16, ring:'#f59e0b', img:'../assets/tokens/oren.jpg' },
+      { id:'tho', group:'hero', boss:false, label:'ธอร์น', role:'Ranger', initMod:3, maxHp:11, ac:14, ring:'#22c55e', img:'../assets/tokens/thorn.svg' },
+      { id:'var', group:'hero', boss:false, label:'วาร์กัส', role:'Barbarian', initMod:1, maxHp:15, ac:14, ring:'#ef4444', img:'../assets/tokens/vargus.jpg' },
+      { id:'cor', group:'hero', boss:false, label:'โครา', role:'Bard', initMod:2, maxHp:9, ac:13, ring:'#ec4899', img:'../assets/tokens/cora.jpg' },
+      { id:'lan', group:'hero', boss:false, label:'ตะเกียง', role:'แสงอำพัน 30 ft.', initMod:0, maxHp:null, ac:null, ring:'#fbbf24', img:'../assets/tokens/lantern.svg' },
+      { id:'skeleton', group:'monster', boss:false, label:'โครงกระดูก', role:'CR 1/4 • AC 13', initMod:2, maxHp:13, ac:13, ring:'#9ca3af', img:'../assets/tokens/skeleton.svg' },
+      { id:'ash_husk', group:'monster', boss:false, label:'Ash-Husk', role:'CR 1/2 • AC 9', initMod:-2, maxHp:22, ac:9, ring:'#dc2626', img:'../assets/tokens/ash_husk.jpg' },
+      { id:'shadow', group:'monster', boss:false, label:'เงา / Shadow', role:'CR 1/4–1/2 • AC 12', initMod:2, maxHp:12, ac:12, ring:'#9333ea', img:'../assets/tokens/shadow.jpg' },
+      { id:'kaelen', group:'monster', boss:true, label:'บอส คาเอเลน', role:'Act I Boss • AC 12', initMod:1, maxHp:32, ac:12, ring:'#f97316', img:'../assets/tokens/kaelen.svg' },
+      { id:'brass_sentinel', group:'monster', boss:true, label:'Brass Sentinel', role:'Act III Boss • AC 16', initMod:1, maxHp:75, ac:16, ring:'#facc15', img:'../assets/tokens/brass_sentinel.svg' },
+      { id:'arkas', group:'monster', boss:true, label:'อาร์คัส', role:'Act IV P1 • AC 15', initMod:2, maxHp:68, ac:15, ring:'#ef4444', img:'../assets/tokens/arkas.svg' },
+      { id:'vaelkor', group:'monster', boss:true, label:"วาเอล'คอร์", role:'Final Boss • AC 15', initMod:3, maxHp:110, ac:15, ring:'#c084fc', img:'../assets/tokens/vaelkor.svg' }
     ];
 
     const HEROES = [
@@ -345,272 +539,687 @@
     ];
 
     const MONSTERS = [
-      { id:'skeleton', img:'../assets/tokens/skeleton.svg', name:'Skeleton (โครงกระดูกยามสุสาน)', cr:'CR 1/4', act:'Act I–II', ac:13, hp:13, weak:'แพ้ Bludgeoning', attacks:'Shortsword / Shortbow (+4, 1d6+2 Piercing)', notes:'พบ 2 ตัวในห้อง [R2] และเหมือง [G]' },
-      { id:'ash_husk', img:'../assets/tokens/ash_husk.jpg', name:'Ash-Husk (Zombie เถ้าถ่าน)', cr:'CR 1/2', act:'Act I–II', ac:9, hp:22, weak:'ตายแล้วฟุ้งหมอกเถ้า 5 ฟุต (CON Save DC 10+T)', attacks:'Slam (+3, 1d6+1 Bludgeoning)', notes:'พบในห้อง [R2] และเหมือง [G]' },
-      { id:'shadow', img:'../assets/tokens/shadow.jpg', name:'Lesser Shadow / Shadow / Clone', cr:'CR 1/4–1/2', act:'Act I–IV', ac:12, hp:12, weak:'แพ้ Radiant & เสียเปรียบในแสงตะเกียงจ้า', attacks:'Ash-Touch (+4, 1d6+1 Necrotic + Taint) • Shadow เต็มตัว HP 16', notes:'Clone ใน Act IV มี HP 1' },
-      { id:'kaelen', img:'../assets/tokens/kaelen.svg', name:'Kaelen, The Fallen Wick', cr:'CR 1 (Boss)', act:'Act I [R6]', ac:12, hp:32, weak:'โน้มน้าวหยุดสู้ได้ (Persuasion DC 14)', attacks:'Sacred Flame (DEX DC 12, 1d8 Radiant), Mace (+2, 1d6)', notes:'สู้คู่ Lesser Shadow 1 ตัวในห้อง [R6]' },
-      { id:'brass_sentinel', img:'../assets/tokens/brass_sentinel.svg', name:'The Brass Sentinel', cr:'CR 3 (Mini-Boss)', act:'Act III [D]', ac:16, hp:75, weak:'Reflective Carapace (1d6 ออก 5-6 สะท้อนเวทแสง/ไฟ)', attacks:'หอกทองเหลือง ×2 (+5, 1d8+3) • Blinding Flare 15ft (CON DC 13, 2d6)', notes:'ผู้พิทักษ์หอสังเกตการณ์ดาวตก [D]' },
-      { id:'arkas', img:'../assets/tokens/arkas.svg', name:'High Prelate Arkas', cr:'CR 4 (Boss P1)', act:'Act IV [A]', ac:15, hp:68, weak:'โน้มน้าวด้วยหลักฐาน + Persuasion DC 16 → ช่วยบัฟเฟส 2!', attacks:'Radiant Lance (+6, 2d8 Radiant), คทาสุริยัน (+4, 1d8+2)', notes:'มหาปุโรหิตภาคีผู้เฝ้าสุริยัน' },
-      { id:'vaelkor', img:'../assets/tokens/vaelkor.svg', name:"Echo of Vael'Kor", cr:'CR 5 (Final Boss)', act:'Act IV [A]', ac:15, hp:110, weak:'แพ้ Radiant เฉพาะเมื่อเสาไฟสุริยันยังติดอยู่ (HP 110/125/135)', attacks:'Shadow Tendril ×2 (+6, 2d6+3) • Whisper of Slumber (WIS DC 14 +1 Taint) • Lair: ดับตะเกียง / Clone ×2', notes:'บอสใหญ่เฟส 2 • แท่นศิลา AC 14, HP 60' }
+      { id:'skeleton', boss:false, img:'../assets/tokens/skeleton.svg', name:'Skeleton (โครงกระดูกยามสุสาน)', cr:'CR 1/4', act:'Act I–II', ac:13, hp:13, weak:'แพ้ Bludgeoning', attacks:'Shortsword / Shortbow (+4, 1d6+2 Piercing)', notes:'พบ 2 ตัวในห้อง [R2] และเหมือง [G]' },
+      { id:'ash_husk', boss:false, img:'../assets/tokens/ash_husk.jpg', name:'Ash-Husk (Zombie เถ้าถ่าน)', cr:'CR 1/2', act:'Act I–II', ac:9, hp:22, weak:'ตายแล้วฟุ้งหมอกเถ้า 5 ฟุต (CON Save DC 10+T)', attacks:'Slam (+3, 1d6+1 Bludgeoning)', notes:'พบในห้อง [R2] และเหมือง [G]' },
+      { id:'shadow', boss:false, img:'../assets/tokens/shadow.jpg', name:'Lesser Shadow / Shadow / Clone', cr:'CR 1/4–1/2', act:'Act I–IV', ac:12, hp:12, weak:'แพ้ Radiant & เสียเปรียบในแสงตะเกียงจ้า', attacks:'Ash-Touch (+4, 1d6+1 Necrotic + Taint) • Shadow เต็มตัว HP 16', notes:'Clone ใน Act IV มี HP 1' },
+      { id:'kaelen', boss:true, img:'../assets/tokens/kaelen.svg', name:'Kaelen, The Fallen Wick', cr:'CR 1 (Boss)', act:'Act I [R6]', ac:12, hp:32, weak:'โน้มน้าวหยุดสู้ได้ (Persuasion DC 14)', attacks:'Sacred Flame (DEX DC 12, 1d8 Radiant), Mace (+2, 1d6)', notes:'สู้คู่ Lesser Shadow 1 ตัวในห้อง [R6]' },
+      { id:'brass_sentinel', boss:true, img:'../assets/tokens/brass_sentinel.svg', name:'The Brass Sentinel', cr:'CR 3 (Mini-Boss)', act:'Act III [D]', ac:16, hp:75, weak:'Reflective Carapace (1d6 ออก 5-6 สะท้อนเวทแสง/ไฟ)', attacks:'หอกทองเหลือง ×2 (+5, 1d8+3) • Blinding Flare 15ft (CON DC 13, 2d6)', notes:'ผู้พิทักษ์หอสังเกตการณ์ดาวตก [D]' },
+      { id:'arkas', boss:true, img:'../assets/tokens/arkas.svg', name:'High Prelate Arkas', cr:'CR 4 (Boss P1)', act:'Act IV [A]', ac:15, hp:68, weak:'โน้มน้าวด้วยหลักฐาน + Persuasion DC 16 → ช่วยบัฟเฟส 2!', attacks:'Radiant Lance (+6, 2d8 Radiant), คทาสุริยัน (+4, 1d8+2)', notes:'มหาปุโรหิตภาคีผู้เฝ้าสุริยัน' },
+      { id:'vaelkor', boss:true, img:'../assets/tokens/vaelkor.svg', name:"Echo of Vael'Kor", cr:'CR 5 (Final Boss)', act:'Act IV [A]', ac:15, hp:110, weak:'แพ้ Radiant เฉพาะเมื่อเสาไฟสุริยันยังติดอยู่ (HP 110/125/135)', attacks:'Shadow Tendril ×2 (+6, 2d6+3) • Whisper of Slumber (WIS DC 14 +1 Taint) • Lair: ดับตะเกียง / Clone ×2', notes:'บอสใหญ่เฟส 2 • แท่นศิลา AC 14, HP 60' }
     ];
 
     const MIST_TABLE = ['เสียงร้องเรียกจากความมืด (WIS Save DC 12)','เสียงร้องเรียกจากความมืด (WIS Save DC 12)','ฝูงผู้หิวแสง: ลดเวลาตะเกียง 2 ชม.','เศษเงาพเนจร: Lesser Shadow/Shadow 1-2 ตัว','พ่อค้าโคมไฟพเนจร: ขายน้ำมัน 10 GP','เสาหินที่ยังอุ่น: Short Rest เต็มไม่เสียน้ำมัน','รอยเท้าของตัวเอง: ได้โพชั่นฮีล 1 ขวด','หยาดแสงตกค้าง: ลด Ash-Taint 1 ระดับ'];
     const TAINT_TIERS = [['บริสุทธิ์','ปกติ'],['เสียงกระซิบ','✨ Adv. Arcana/Religion | ☠️ Disadv. Perception >30ft'],['โลหิตสีเทา','✨ +1d4 Necrotic | ☠️ Max HP ลดเท่าเลเวล'],['ตากระจก','✨ มองเห็นใน Magical Darkness | ☠️ ฮีลแสงลด 50%'],['เงาแยกส่วน','✨ HP 0 กลับมา 1 HP (1/วัน) | ☠️ Disadv. Persuasion'],['กลวงเปล่า','☠️ เสียสติ กลายเป็น NPC ของ DM!']];
     const FACTIONS_META = [{key:'wardens',name:'ภาคีผู้เฝ้าสุริยัน',ally:'คลังแสง & บ่อชำระล้างฟรี',enemy:'โดนมือสังหารล่า'},{key:'lantern',name:'สหภาพโคมไฟ',ally:'ของครึ่งราคา + รถม้าลับ',enemy:'ร้านค้าคว่ำบาตร'},{key:'mirror',name:'กลุ่มผู้กระซิบในกระจก',ally:'คัมภีร์ & ทางลับหอคอย',enemy:'โดนสาป/ขัดขวาง'}];
 
-    const KEY = 'aethel_varn_web_v2';
+    const KEY = 'aethel_varn_web_v3';
     const defaultHeroTrack = () => Object.fromEntries(HEROES.map(h => [h.id, { hp: h.hp, taint: 0 }]));
-    const defaultState = () => ({ mapId:'regional', activeToken:'ser', tokenSize:48, tokensByMap:{}, clock:0, day:1, hour:20, lantern:6, factions:{wardens:0,lantern:0,mirror:0}, taintPreview:0, heroTrack:defaultHeroTrack() });
+    const defaultState = () => ({
+      mapId: 'regional',
+      activeToken: null,
+      tokenSize: 48,
+      tokensByMap: {},
+      fogByMap: {},
+      initiative: { round: 1, index: 0, entries: [] },
+      clock: 0, day: 1, hour: 20, lantern: 6,
+      factions: { wardens: 0, lantern: 0, mirror: 0 },
+      taintPreview: 0,
+      heroTrack: defaultHeroTrack()
+    });
+
     let state = Object.assign(defaultState(), JSON.parse(localStorage.getItem(KEY) || '{}'));
     if (!state.heroTrack) state.heroTrack = defaultHeroTrack();
+    if (!state.fogByMap) state.fogByMap = {};
+    if (!state.initiative) state.initiative = { round: 1, index: 0, entries: [] };
+
+    let openDrawer = null; // All drawers collapsed by default (Anti-Spoiler!)
     let selectedTokenIdx = null;
+    let fogPaintMode = 'off'; // 'off' | 'reveal' | 'hide'
+    let fogBrushRadius = 2.3;
+    let playerPreview = false;
+    let showBestiaryBosses = false;
+    let playerWin = null;
+    const fogUndo = {};
     const logs = [];
-    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
-    function switchTab(id) {
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById('tab-' + id).classList.remove('hidden');
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('primary', b.dataset.tab === id));
+    function getFog(mapId = state.mapId) {
+      if (!state.fogByMap[mapId]) state.fogByMap[mapId] = { enabled: false, cells: FOG_ALL_COVERED };
+      return state.fogByMap[mapId];
     }
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
 
-    function renderSizeBtns() {
-      document.querySelectorAll('.sz-btn').forEach(b => b.classList.toggle('primary', Number(b.dataset.sz) === state.tokenSize));
+    function isCellFogged(xPct, yPct, mapId = state.mapId) {
+      const f = state.fogByMap[mapId];
+      if (!f || !f.enabled) return false;
+      const c = Math.max(0, Math.min(FOG_COLS - 1, Math.floor((xPct / 100) * FOG_COLS)));
+      const r = Math.max(0, Math.min(FOG_ROWS - 1, Math.floor((yPct / 100) * FOG_ROWS)));
+      return f.cells[r * FOG_COLS + c] === '1';
     }
-    document.querySelectorAll('.sz-btn').forEach(b => b.onclick = () => { state.tokenSize = Number(b.dataset.sz); save(); renderSizeBtns(); renderTokens(); });
 
-    function renderMap() {
+    function drawFogOnCanvas(canvas, mapId, solidForPlayers) {
+      const f = state.fogByMap[mapId];
+      if (!f || !f.enabled) {
+        canvas.classList.add('hidden');
+        return;
+      }
+      canvas.classList.remove('hidden');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const cw = w / FOG_COLS, ch = h / FOG_ROWS;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = solidForPlayers ? 'rgba(7, 9, 14, 0.985)' : 'rgba(7, 9, 14, 0.56)';
+      for (let r = 0; r < FOG_ROWS; r++) {
+        for (let c = 0; c < FOG_COLS; c++) {
+          if (f.cells[r * FOG_COLS + c] === '1') {
+            ctx.fillRect(Math.floor(c * cw), Math.floor(r * ch), Math.ceil(cw) + 1, Math.ceil(ch) + 1);
+          }
+        }
+      }
+    }
+
+    function syncPlayerWindow() {
+      if (playerWin && !playerWin.closed) {
+        try { playerWin.postMessage({ type: 'VTT_SYNC', state }, '*'); } catch (_) {}
+      }
+    }
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      syncPlayerWindow();
+    }
+
+    // ==================== PLAYER-ONLY VIEW MODE ====================
+    function renderPlayerShell() {
       const m = MAPS.find(x => x.id === state.mapId) || MAPS[0];
-      const sel = document.getElementById('map-selector');
-      sel.innerHTML = MAPS.map(x => `<button data-m="${x.id}" class="${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
-      sel.querySelectorAll('button').forEach(b => b.onclick = () => { state.mapId = b.dataset.m; selectedTokenIdx = null; save(); renderMap(); });
-      renderSizeBtns();
-      document.getElementById('map-image').src = m.img;
-      document.getElementById('map-title').textContent = m.title;
-      document.getElementById('map-sub').textContent = m.sub;
-      document.getElementById('map-legend').innerHTML = m.legend.map(l => `<li>${l}</li>`).join('');
-      renderTokens();
-    }
+      const hh = String(state.hour).padStart(2, '0');
+      document.getElementById('pv-map-title').textContent = '🗺️ ' + m.title;
+      document.getElementById('pv-time').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
+      document.getElementById('pv-clock').textContent = `Eclipse ${state.clock}/10`;
+      document.getElementById('pv-lantern').textContent = `ตะเกียง ${state.lantern} ชม.`;
 
-    function renderPalette() {
-      const mk = t => `<button data-t="${t.id}" class="pal-btn ${state.activeToken===t.id?'active':''}"><img src="${t.img}" style="border:2px solid ${t.ring}" alt="${t.label}" /><span>${t.label}</span></button>`;
-      document.getElementById('hero-palette').innerHTML = '<span class="muted" style="font-weight:700">🛡️ ผู้เล่น:</span>' + TOKEN_PRESETS.filter(t=>t.group==='hero').map(mk).join('');
-      document.getElementById('monster-palette').innerHTML = '<span class="muted" style="font-weight:700">👹 มอน/บอส:</span>' + TOKEN_PRESETS.filter(t=>t.group==='monster').map(mk).join('');
-      document.querySelectorAll('#hero-palette button, #monster-palette button').forEach(b => b.onclick = () => { state.activeToken = b.dataset.t; save(); renderPalette(); });
-    }
+      const turnPill = document.getElementById('pv-turn-banner');
+      if (state.initiative && state.initiative.entries.length > 0) {
+        const cur = state.initiative.entries[state.initiative.index % state.initiative.entries.length];
+        turnPill.textContent = `⚔️ รอบ ${state.initiative.round} • เทิร์นของ: ${cur.name}`;
+        turnPill.classList.remove('hidden');
+      } else {
+        turnPill.classList.add('hidden');
+      }
 
-    function renderInspector() {
-      const bar = document.getElementById('token-inspector');
-      const list = state.tokensByMap[state.mapId] || [];
-      if (selectedTokenIdx === null || !list[selectedTokenIdx]) { bar.classList.add('hidden'); return; }
-      const tok = list[selectedTokenIdx], p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
-      bar.classList.remove('hidden');
-      document.getElementById('insp-img').src = p.img;
-      document.getElementById('insp-name').textContent = `${p.label} (${p.role})`;
-      document.getElementById('insp-sub').textContent = p.ac ? `AC ${p.ac} • ลากเพื่อย้าย • ดับเบิลคลิกเพื่อลบ` : 'หมากอุปกรณ์ / ตำแหน่งแสง';
-      document.getElementById('insp-hp-val').textContent = (tok.hp !== null && tok.hp !== undefined) ? `${tok.hp} / ${p.maxHp}` : '—';
-    }
-
-    function adjSelHp(delta, full=false) {
-      const list = state.tokensByMap[state.mapId] || [];
-      if (selectedTokenIdx === null || !list[selectedTokenIdx]) return;
-      const tok = list[selectedTokenIdx], p = TOKEN_PRESETS.find(x => x.id === tok.presetId);
-      if (!p || p.maxHp === null) return;
-      tok.hp = full ? p.maxHp : Math.max(0, Math.min(p.maxHp + 30, (tok.hp ?? p.maxHp) + delta));
-      save(); renderTokens();
-    }
-    document.getElementById('insp-hp-m5').onclick = () => adjSelHp(-5);
-    document.getElementById('insp-hp-m1').onclick = () => adjSelHp(-1);
-    document.getElementById('insp-hp-p1').onclick = () => adjSelHp(1);
-    document.getElementById('insp-hp-p5').onclick = () => adjSelHp(5);
-    document.getElementById('insp-hp-reset').onclick = () => adjSelHp(0, true);
-    document.getElementById('insp-del').onclick = () => {
-      const list = state.tokensByMap[state.mapId] || [];
-      if (selectedTokenIdx !== null && list[selectedTokenIdx]) { list.splice(selectedTokenIdx, 1); selectedTokenIdx = null; save(); renderTokens(); }
-    };
-
-    function renderTokens() {
-      const layer = document.getElementById('token-layer');
-      const list = state.tokensByMap[state.mapId] || [];
-      const sz = state.tokenSize || 48;
+      document.getElementById('pv-image').src = m.img;
+      const layer = document.getElementById('pv-tokens');
       layer.innerHTML = '';
-      list.forEach((tok, idx) => {
+      const sz = state.tokenSize || 48;
+      (state.tokensByMap[state.mapId] || []).forEach(tok => {
         const p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
-        if (tok.hp === undefined && p.maxHp !== null) tok.hp = p.maxHp;
+        // Hide DM-hidden tokens AND monsters currently inside unrevealed fog!
+        if (tok.hidden) return;
+        if (p.group === 'monster' && isCellFogged(tok.x, tok.y)) return;
         const el = document.createElement('div');
-        el.className = 'vtt-token' + (selectedTokenIdx === idx ? ' selected' : '');
-        el.style.left = tok.x + '%'; el.style.top = tok.y + '%';
-        const hpHtml = (p.maxHp !== null && tok.hp !== null)
-          ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':(p.group==='hero'?'#15803d':'#dc2626')}">${tok.hp}</span>` : '';
+        el.className = 'vtt-token';
+        el.style.cursor = 'default';
+        el.style.left = tok.x + '%';
+        el.style.top = tok.y + '%';
+        const hpHtml = (p.maxHp !== null && tok.hp !== null && p.group === 'hero')
+          ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':'#15803d'}">${tok.hp}</span>` : '';
         el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${tok.hp===0?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}</div><span class="vtt-label">${p.label}</span>`;
-        el.addEventListener('dblclick', e => { e.stopPropagation(); list.splice(idx, 1); selectedTokenIdx = null; save(); renderTokens(); });
-        el.addEventListener('pointerdown', e => {
-          e.stopPropagation(); selectedTokenIdx = idx; renderInspector();
-          layer.querySelectorAll('.vtt-token').forEach((n,i) => n.classList.toggle('selected', i===idx));
-          el.setPointerCapture(e.pointerId);
-          const rect = document.getElementById('map-stage').getBoundingClientRect();
-          const mv = ev => { tok.x = Math.max(3, Math.min(97, (ev.clientX-rect.left)/rect.width*100)); tok.y = Math.max(3, Math.min(97, (ev.clientY-rect.top)/rect.height*100)); el.style.left = tok.x+'%'; el.style.top = tok.y+'%'; };
-          const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); save(); };
-          el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
-        });
         layer.appendChild(el);
       });
-      renderInspector();
+      drawFogOnCanvas(document.getElementById('pv-fog'), state.mapId, true);
     }
 
-    function placeToken(presetId, x=50, y=50) {
-      const p = TOKEN_PRESETS.find(t => t.id === presetId) || TOKEN_PRESETS[0];
-      (state.tokensByMap[state.mapId] ||= []).push({ presetId, x, y, hp: p.maxHp });
-      selectedTokenIdx = state.tokensByMap[state.mapId].length - 1;
-      save(); renderTokens();
-    }
-    document.getElementById('map-stage').addEventListener('click', e => {
-      if (e.target.closest('.vtt-token')) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      placeToken(state.activeToken, Math.max(3, Math.min(97, (e.clientX-r.left)/r.width*100)), Math.max(3, Math.min(97, (e.clientY-r.top)/r.height*100)));
-    });
-    document.getElementById('btn-spawn-party').onclick = () => {
-      [{id:'ser',x:46,y:20},{id:'vex',x:54,y:20},{id:'ela',x:46,y:28},{id:'ore',x:54,y:28},{id:'lan',x:50,y:24}].forEach(s => placeToken(s.id, s.x, s.y));
-    };
-    document.getElementById('btn-spawn-encounter').onclick = () => {
-      const m = MAPS.find(x => x.id === state.mapId);
-      if (m && m.encounter) m.encounter.forEach(e => placeToken(e.presetId, e.x, e.y));
-    };
-    document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); selectedTokenIdx = null; save(); renderTokens(); };
-    document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; selectedTokenIdx = null; save(); renderTokens(); };
-    document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ทั้ง 7 ใบใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIdx = null; save(); renderTokens(); };
+    if (IS_PLAYER_VIEW) {
+      document.body.classList.add('player-view');
+      document.getElementById('dm-shell').classList.add('hidden');
+      document.getElementById('player-shell').classList.remove('hidden');
+      renderPlayerShell();
 
-    const phaseOf = h => h>=6&&h<=9?'🌅 รุ่งสางหมอกจาง':h>=10&&h<=14?'☀️ ช่วงแดดสั้นแห่งหุบเขา':h>=15&&h<=17?'🌇 ยามสนธยา':'🌑 รัตติกาล';
-    function renderTrackers() {
-      const hh = String(state.hour).padStart(2,'0');
-      document.getElementById('hdr-time').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
-      document.getElementById('hdr-clock').textContent = `Eclipse ${state.clock}/10`;
-      document.getElementById('hdr-lantern').textContent = `ตะเกียง ${state.lantern} ชม.`;
-      document.getElementById('clock-val').textContent = `${state.clock} / 10`;
-      document.getElementById('clock-bars').innerHTML = Array.from({length:10},(_,i)=>`<div class="clock-cell ${i<state.clock?'on':''}"></div>`).join('');
-      document.getElementById('clock-stage').innerHTML = state.clock>=9?'<strong>9–10 มหาสุริยคราส!</strong> Final Siege ทันที':state.clock>=6?'<strong>6–8 รัตติกาลอำมหิต:</strong> ห้าม Long Rest นอก Sanctuary; ฮีลในที่มืดลดครึ่ง':state.clock>=3?'<strong>3–5 อัสดงคืบคลาน:</strong> Darkvision ลดครึ่ง; Undead +1 Attack':'<strong>0–2 รุ่งสางสลัว:</strong> ปกติ ตะเกียง 1 ขวด = 6 ชม.';
-      document.getElementById('time-phase').textContent = phaseOf(state.hour);
-      document.getElementById('time-display').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
-      document.getElementById('lantern-display').textContent = `${state.lantern} ชั่วโมง`;
-      const w = document.getElementById('lantern-warn');
-      w.classList.toggle('hidden', state.lantern > 0);
-      if (state.lantern === 0) w.textContent = '⚠️ ตะเกียงดับแล้ว! หากอยู่ในหมอกทุกคนต้องทอย CON Save (DC 10+T) ทุก 1 ชม.';
-      document.getElementById('factions-list').innerHTML = FACTIONS_META.map(f => {
-        const v = state.factions[f.key]||0;
-        return `<div class="inner"><div class="row between"><strong>${f.name}</strong><div class="row"><button class="mini" onclick="adjFaction('${f.key}',-1)">-</button><strong>${v>0?'+'+v:v}</strong><button class="mini" onclick="adjFaction('${f.key}',1)">+</button></div></div><div class="muted">${v>=2?'✅ '+f.ally:v<=-2?'⚠️ '+f.enemy:'เป็นกลาง'}</div></div>`;
-      }).join('');
-    }
-    document.getElementById('clock-dec').onclick = () => { state.clock = Math.max(0, state.clock-1); save(); renderTrackers(); };
-    document.getElementById('clock-inc').onclick = () => { state.clock = Math.min(10, state.clock+1); save(); renderTrackers(); };
-    document.getElementById('clock-reset').onclick = () => { state.clock = 0; save(); renderTrackers(); };
-    document.getElementById('time-reset').onclick = () => { state.day = 1; state.hour = 20; state.lantern = 6; save(); renderTrackers(); };
-    document.getElementById('factions-reset').onclick = () => { state.factions = {wardens:0,lantern:0,mirror:0}; save(); renderTrackers(); };
-    window.stepTime = (h, m) => { const t = state.hour+h; state.day += Math.floor(t/24); state.hour = t%24; if(m) state.lantern = Math.max(0, state.lantern-h); save(); renderTrackers(); };
-    window.refillLantern = () => { state.lantern = Math.min(48, state.lantern+6); save(); renderTrackers(); };
-    window.adjFaction = (k, d) => { state.factions[k] = Math.max(-3, Math.min(3, (state.factions[k]||0)+d)); save(); renderTrackers(); };
+      window.addEventListener('message', ev => {
+        if (ev.data && ev.data.type === 'VTT_SYNC' && ev.data.state) {
+          state = ev.data.state;
+          renderPlayerShell();
+        }
+      });
+      window.addEventListener('storage', ev => {
+        if (ev.key === KEY && ev.newValue) {
+          state = JSON.parse(ev.newValue);
+          renderPlayerShell();
+        }
+      });
+      let lastRaw = localStorage.getItem(KEY) || '';
+      setInterval(() => {
+        const raw = localStorage.getItem(KEY) || '';
+        if (raw && raw !== lastRaw) {
+          lastRaw = raw;
+          try { state = JSON.parse(raw); renderPlayerShell(); } catch (_) {}
+        }
+      }, 350);
+      if (window.opener) {
+        try { window.opener.postMessage({ type: 'PLAYER_READY' }, '*'); } catch (_) {}
+      }
+    } else {
+      // ==================== DM SHELL LOGIC ====================
+      window.addEventListener('message', ev => {
+        if (ev.data && ev.data.type === 'PLAYER_READY') syncPlayerWindow();
+      });
 
-    const taintEl = document.getElementById('taint-slider');
-    const updateTaint = () => {
-      const t = Number(taintEl.value); state.taintPreview = t;
-      document.getElementById('taint-num').textContent = t;
-      document.getElementById('taint-dc').textContent = `CON Save DC ${10+t}`;
-      document.getElementById('taint-detail').innerHTML = `<strong>${TAINT_TIERS[t][0]}:</strong> ${TAINT_TIERS[t][1]}`;
-      save();
-    };
-    taintEl.value = state.taintPreview || 0;
-    taintEl.oninput = updateTaint;
-    document.getElementById('taint-reset').onclick = () => { taintEl.value = 0; updateTaint(); };
+      document.getElementById('btn-open-player-win').onclick = () => {
+        const base = location.href.split('?')[0];
+        playerWin = window.open(base + '?view=player', 'aethel_varn_player_view', 'width=1280,height=820');
+        setTimeout(syncPlayerWindow, 350);
+        setTimeout(syncPlayerWindow, 900);
+      };
 
-    const renderLog = () => { document.getElementById('roll-log').innerHTML = logs.length ? logs.join('<br>') : '<span class="muted">กดปุ่มด้านบนเพื่อทอยเต๋า...</span>'; };
-    const pushLog = h => { logs.unshift(h); if(logs.length>6) logs.pop(); renderLog(); };
-    document.getElementById('btn-clear-log').onclick = () => { logs.length = 0; renderLog(); };
-    window.quickRoll = expr => {
-      const r = n => Math.floor(Math.random()*n)+1;
-      if (expr==='2d20kh1'){ const a=r(20),b=r(20); pushLog(`🎲 Adv → [${a}, ${b}] = <strong>${Math.max(a,b)}</strong>`); return; }
-      if (expr==='2d20kl1'){ const a=r(20),b=r(20); pushLog(`🎲 Dis → [${a}, ${b}] = <strong>${Math.min(a,b)}</strong>`); return; }
-      const m = expr.match(/^(\d+)d(\d+)([+-]\d+)?$/); if(!m) return;
-      const rs = Array.from({length:+m[1]},()=>r(+m[2])), mod = m[3]?+m[3]:0, tot = rs.reduce((a,b)=>a+b,0)+mod;
-      pushLog(`🎲 ${expr} → [${rs.join(', ')}]${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''} = <strong>${tot}</strong>`);
-    };
-    window.rollMistEncounter = () => { const v = Math.floor(Math.random()*8)+1; pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`); };
+      function switchTab(id) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + id).classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('primary', b.dataset.tab === id));
+      }
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
 
-    function renderHeroes() {
-      document.getElementById('heroes-grid').innerHTML = HEROES.map(h => {
-        const tr = state.heroTrack[h.id] || { hp: h.hp, taint: 0 };
-        const effMax = tr.taint >= 2 ? Math.max(1, h.hp - 1) : h.hp;
-        return `
+      window.toggleDrawer = (name) => {
+        openDrawer = (openDrawer === name) ? null : name;
+        ['heroes', 'monsters', 'fog', 'init'].forEach(d => {
+          document.getElementById('drawer-' + d).classList.toggle('hidden', openDrawer !== d);
+        });
+        document.querySelectorAll('.drawer-btn').forEach(b => {
+          b.classList.toggle('active-tool', b.dataset.drawer === openDrawer);
+        });
+      };
+      document.querySelectorAll('.drawer-btn').forEach(b => b.onclick = () => toggleDrawer(b.dataset.drawer));
+
+      document.getElementById('btn-stream-mode').onclick = (e) => {
+        const on = document.body.classList.toggle('stream-mode');
+        e.target.classList.toggle('primary', on);
+        e.target.textContent = on ? '🗗 ออกจากโหมดเต็มจอ' : '🖥️ โหมดสตรีมเต็มจอ';
+        if (on) toggleDrawer(null);
+      };
+
+      document.getElementById('btn-player-preview').onclick = (e) => {
+        playerPreview = !playerPreview;
+        e.target.classList.toggle('primary', playerPreview);
+        e.target.textContent = playerPreview ? '👁️ กำลังดูมุมผู้เล่น' : '👁️ มุมผู้เล่น';
+        if (playerPreview) { toggleDrawer(null); setFogMode('off'); }
+        renderTokens();
+        renderFogUI();
+      };
+
+      function renderActivePill() {
+        const pill = document.getElementById('active-brush-pill');
+        if (fogPaintMode !== 'off') {
+          pill.textContent = fogPaintMode === 'reveal' ? '🔦 กำลังเปิดหมอก' : '🌑 กำลังปิดหมอก';
+          return;
+        }
+        if (!state.activeToken) {
+          pill.textContent = 'กำลังเลือก: เดินหมากปกติ';
+          return;
+        }
+        const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
+        pill.textContent = p ? `พร้อมวาง: ${p.label}` : 'กำลังเลือก: —';
+      }
+
+      function renderSizeBtns() {
+        document.querySelectorAll('.sz-btn').forEach(b => b.classList.toggle('primary', Number(b.dataset.sz) === state.tokenSize));
+      }
+      document.querySelectorAll('.sz-btn').forEach(b => b.onclick = () => { state.tokenSize = Number(b.dataset.sz); save(); renderSizeBtns(); renderTokens(); });
+
+      function renderPalette() {
+        const mk = t => `<button data-t="${t.id}" class="pal-btn ${state.activeToken===t.id?'active':''}"><img src="${t.img}" style="border:2px solid ${t.ring}" alt="${t.label}" /><span>${t.label}</span></button>`;
+        document.getElementById('hero-palette').innerHTML = TOKEN_PRESETS.filter(t => t.group === 'hero').map(mk).join('');
+        document.getElementById('minion-palette').innerHTML = '<span class="muted" style="font-weight:700">💀 ทั่วไป:</span>' + TOKEN_PRESETS.filter(t => t.group === 'monster' && !t.boss).map(mk).join('');
+        document.getElementById('boss-palette').innerHTML = '<span class="muted" style="font-weight:700;color:#fca5a5">👑 บอส:</span>' + TOKEN_PRESETS.filter(t => t.group === 'monster' && t.boss).map(mk).join('');
+        document.querySelectorAll('#hero-palette button, #minion-palette button, #boss-palette button').forEach(b => b.onclick = () => {
+          state.activeToken = b.dataset.t;
+          setFogMode('off');
+          save();
+          renderPalette();
+          renderActivePill();
+          const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
+          if (p && p.group === 'monster' && document.getElementById('chk-auto-fold').checked) {
+            toggleDrawer(null);
+          }
+        });
+        renderActivePill();
+      }
+
+      document.getElementById('btn-toggle-bosses').onclick = (e) => {
+        const hidden = document.getElementById('boss-palette-wrap').classList.toggle('hidden');
+        e.target.textContent = hidden ? '👑 กางหมากบอส (Act I–IV) ▾' : '👑 พับหมากบอส ▲';
+      };
+
+      // Fog of War Logic
+      function setFogMode(mode) {
+        fogPaintMode = mode;
+        const canvas = document.getElementById('fog-canvas');
+        const f = getFog();
+        if (mode !== 'off' && !f.enabled) {
+          f.enabled = true;
+          save();
+        }
+        canvas.classList.toggle('painting', fogPaintMode !== 'off' && f.enabled);
+        document.querySelectorAll('.fog-mode-btn').forEach(b => b.classList.toggle('primary', b.dataset.fogmode === fogPaintMode));
+        renderFogUI();
+        renderActivePill();
+      }
+      document.querySelectorAll('.fog-mode-btn').forEach(b => b.onclick = () => setFogMode(b.dataset.fogmode));
+      document.querySelectorAll('.fog-sz-btn').forEach(b => b.onclick = () => {
+        fogBrushRadius = Number(b.dataset.fogs);
+        document.querySelectorAll('.fog-sz-btn').forEach(x => x.classList.toggle('primary', Number(x.dataset.fogs) === fogBrushRadius));
+      });
+
+      function pushFogUndo() {
+        const f = getFog();
+        (fogUndo[state.mapId] ||= []).push(f.cells);
+        if (fogUndo[state.mapId].length > 15) fogUndo[state.mapId].shift();
+      }
+
+      function renderFogUI() {
+        const f = getFog();
+        const btn = document.getElementById('btn-fog-toggle');
+        btn.textContent = f.enabled ? '🟢 หมอกเปิดอยู่ (กดปิด)' : '⚪ หมอกปิดอยู่ (กดเปิด)';
+        btn.classList.toggle('primary', f.enabled);
+        document.getElementById('fog-badge').textContent = f.enabled ? '(ON)' : '';
+        drawFogOnCanvas(document.getElementById('fog-canvas'), state.mapId, playerPreview);
+      }
+
+      document.getElementById('btn-fog-toggle').onclick = () => {
+        const f = getFog();
+        f.enabled = !f.enabled;
+        if (!f.enabled) setFogMode('off');
+        save(); renderFogUI(); renderTokens();
+      };
+      document.getElementById('btn-fog-cover').onclick = () => {
+        pushFogUndo();
+        const f = getFog();
+        f.enabled = true;
+        f.cells = FOG_ALL_COVERED;
+        save(); renderFogUI(); renderTokens();
+      };
+      document.getElementById('btn-fog-reveal-all').onclick = () => {
+        pushFogUndo();
+        const f = getFog();
+        f.cells = FOG_ALL_CLEAR;
+        save(); renderFogUI(); renderTokens();
+      };
+      document.getElementById('btn-fog-undo').onclick = () => {
+        const st = fogUndo[state.mapId];
+        if (st && st.length) {
+          getFog().cells = st.pop();
+          save(); renderFogUI(); renderTokens();
+        }
+      };
+
+      const fogCanvas = document.getElementById('fog-canvas');
+      let isPaintingFog = false;
+      function paintFogAt(ev) {
+        const rect = fogCanvas.getBoundingClientRect();
+        const cx = ((ev.clientX - rect.left) / rect.width) * FOG_COLS;
+        const cy = ((ev.clientY - rect.top) / rect.height) * FOG_ROWS;
+        const f = getFog();
+        const arr = f.cells.split('');
+        const val = fogPaintMode === 'reveal' ? '0' : '1';
+        const r2 = fogBrushRadius * fogBrushRadius;
+        for (let r = 0; r < FOG_ROWS; r++) {
+          for (let c = 0; c < FOG_COLS; c++) {
+            const dx = (c + 0.5) - cx, dy = (r + 0.5) - cy;
+            if (dx * dx + dy * dy <= r2) arr[r * FOG_COLS + c] = val;
+          }
+        }
+        f.cells = arr.join('');
+        drawFogOnCanvas(fogCanvas, state.mapId, playerPreview);
+      }
+      fogCanvas.addEventListener('pointerdown', ev => {
+        if (fogPaintMode === 'off') return;
+        ev.stopPropagation();
+        pushFogUndo();
+        isPaintingFog = true;
+        fogCanvas.setPointerCapture(ev.pointerId);
+        paintFogAt(ev);
+      });
+      fogCanvas.addEventListener('pointermove', ev => {
+        if (!isPaintingFog) return;
+        paintFogAt(ev);
+      });
+      const endFogPaint = () => {
+        if (!isPaintingFog) return;
+        isPaintingFog = false;
+        save();
+        renderTokens();
+      };
+      fogCanvas.addEventListener('pointerup', endFogPaint);
+      fogCanvas.addEventListener('pointercancel', endFogPaint);
+
+      // Map & Tokens
+      function renderMap() {
+        const m = MAPS.find(x => x.id === state.mapId) || MAPS[0];
+        const sel = document.getElementById('map-selector');
+        sel.innerHTML = MAPS.map(x => `<button data-m="${x.id}" class="${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
+        sel.querySelectorAll('button').forEach(b => b.onclick = () => {
+          state.mapId = b.dataset.m; selectedTokenIdx = null; save(); renderMap();
+        });
+        renderSizeBtns();
+        document.getElementById('map-image').src = m.img;
+        document.getElementById('map-title').textContent = m.title;
+        document.getElementById('map-sub').textContent = m.sub;
+        document.getElementById('map-legend').innerHTML = m.legend.map(l => `<li>${l}</li>`).join('');
+        renderTokens();
+        renderFogUI();
+      }
+
+      function renderInspector() {
+        const bar = document.getElementById('token-inspector');
+        const list = state.tokensByMap[state.mapId] || [];
+        if (playerPreview || selectedTokenIdx === null || !list[selectedTokenIdx]) { bar.classList.add('hidden'); return; }
+        const tok = list[selectedTokenIdx], p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
+        bar.classList.remove('hidden');
+        document.getElementById('insp-img').src = p.img;
+        document.getElementById('insp-name').textContent = `${p.label} (${p.role})`;
+        document.getElementById('insp-sub').textContent = (tok.hidden ? '🙈 ซ่อนจากผู้เล่นอยู่ • ' : '') + (p.ac ? `AC ${p.ac} • ลากเพื่อย้าย • ดับเบิลคลิกเพื่อลบ` : 'หมากอุปกรณ์');
+        document.getElementById('insp-hp-val').textContent = (tok.hp !== null && tok.hp !== undefined) ? `${tok.hp} / ${p.maxHp}` : '—';
+        const hideBtn = document.getElementById('insp-hide-toggle');
+        hideBtn.textContent = tok.hidden ? '👁️ เปิดเผยให้ผู้เล่นเห็น' : '🙈 ซ่อนจากผู้เล่น';
+        hideBtn.classList.toggle('primary', !!tok.hidden);
+      }
+
+      function adjSelHp(delta, full = false) {
+        const list = state.tokensByMap[state.mapId] || [];
+        if (selectedTokenIdx === null || !list[selectedTokenIdx]) return;
+        const tok = list[selectedTokenIdx], p = TOKEN_PRESETS.find(x => x.id === tok.presetId);
+        if (!p || p.maxHp === null) return;
+        tok.hp = full ? p.maxHp : Math.max(0, Math.min(p.maxHp + 30, (tok.hp ?? p.maxHp) + delta));
+        save(); renderTokens();
+      }
+      document.getElementById('insp-hp-m5').onclick = () => adjSelHp(-5);
+      document.getElementById('insp-hp-m1').onclick = () => adjSelHp(-1);
+      document.getElementById('insp-hp-p1').onclick = () => adjSelHp(1);
+      document.getElementById('insp-hp-p5').onclick = () => adjSelHp(5);
+      document.getElementById('insp-hp-reset').onclick = () => adjSelHp(0, true);
+      document.getElementById('insp-hide-toggle').onclick = () => {
+        const list = state.tokensByMap[state.mapId] || [];
+        if (selectedTokenIdx !== null && list[selectedTokenIdx]) {
+          list[selectedTokenIdx].hidden = !list[selectedTokenIdx].hidden;
+          save(); renderTokens();
+        }
+      };
+      document.getElementById('insp-del').onclick = () => {
+        const list = state.tokensByMap[state.mapId] || [];
+        if (selectedTokenIdx !== null && list[selectedTokenIdx]) { list.splice(selectedTokenIdx, 1); selectedTokenIdx = null; save(); renderTokens(); }
+      };
+
+      function renderTokens() {
+        const layer = document.getElementById('token-layer');
+        const list = state.tokensByMap[state.mapId] || [];
+        const sz = state.tokenSize || 48;
+        layer.innerHTML = '';
+        list.forEach((tok, idx) => {
+          const p = TOKEN_PRESETS.find(x => x.id === tok.presetId) || TOKEN_PRESETS[0];
+          if (tok.hp === undefined && p.maxHp !== null) tok.hp = p.maxHp;
+          if (playerPreview && (tok.hidden || (p.group === 'monster' && isCellFogged(tok.x, tok.y)))) return;
+          const el = document.createElement('div');
+          el.className = 'vtt-token' + (selectedTokenIdx === idx ? ' selected' : '') + (tok.hidden ? ' dm-hidden' : '');
+          el.style.left = tok.x + '%'; el.style.top = tok.y + '%';
+          const hpHtml = (p.maxHp !== null && tok.hp !== null && (!playerPreview || p.group === 'hero'))
+            ? `<span class="vtt-hp" style="background:${tok.hp===0?'#374151':(p.group==='hero'?'#15803d':'#dc2626')}">${tok.hp}</span>` : '';
+          const eyeHtml = (tok.hidden && !playerPreview) ? '<span class="vtt-eye">🙈</span>' : '';
+          el.innerHTML = `<div style="position:relative"><div class="vtt-disc" style="width:${sz}px;height:${sz}px;border:2.5px solid ${p.ring};opacity:${tok.hp===0?0.45:1}"><img src="${p.img}" alt="${p.label}" /></div>${hpHtml}${eyeHtml}</div><span class="vtt-label">${p.label}</span>`;
+          el.addEventListener('dblclick', e => {
+            if (playerPreview) return;
+            e.stopPropagation(); list.splice(idx, 1); selectedTokenIdx = null; save(); renderTokens();
+          });
+          el.addEventListener('pointerdown', e => {
+            if (playerPreview) return;
+            e.stopPropagation(); selectedTokenIdx = idx; renderInspector();
+            layer.querySelectorAll('.vtt-token').forEach((n, i) => n.classList.toggle('selected', i === idx));
+            el.setPointerCapture(e.pointerId);
+            const rect = document.getElementById('map-stage').getBoundingClientRect();
+            const mv = ev => { tok.x = Math.max(3, Math.min(97, (ev.clientX - rect.left) / rect.width * 100)); tok.y = Math.max(3, Math.min(97, (ev.clientY - rect.top) / rect.height * 100)); el.style.left = tok.x + '%'; el.style.top = tok.y + '%'; };
+            const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); save(); };
+            el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+          });
+          layer.appendChild(el);
+        });
+        renderInspector();
+      }
+
+      function placeToken(presetId, x = 50, y = 50, hiddenFlag = false) {
+        const p = TOKEN_PRESETS.find(t => t.id === presetId) || TOKEN_PRESETS[0];
+        (state.tokensByMap[state.mapId] ||= []).push({ presetId, x, y, hp: p.maxHp, hidden: hiddenFlag });
+        selectedTokenIdx = state.tokensByMap[state.mapId].length - 1;
+        save(); renderTokens();
+      }
+      document.getElementById('map-stage').addEventListener('click', e => {
+        if (playerPreview || fogPaintMode !== 'off' || e.target.closest('.vtt-token')) return;
+        if (!state.activeToken) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
+        const hiddenFlag = p && p.group === 'monster' && document.getElementById('chk-place-hidden').checked;
+        placeToken(state.activeToken, Math.max(3, Math.min(97, (e.clientX - r.left) / r.width * 100)), Math.max(3, Math.min(97, (e.clientY - r.top) / r.height * 100)), hiddenFlag);
+      });
+
+      document.getElementById('btn-spawn-party').onclick = () => {
+        [{id:'ser',x:46,y:20},{id:'vex',x:54,y:20},{id:'ela',x:46,y:28},{id:'ore',x:54,y:28},{id:'lan',x:50,y:24}].forEach(s => placeToken(s.id, s.x, s.y, false));
+        toggleDrawer(null);
+      };
+      document.getElementById('btn-spawn-encounter').onclick = () => {
+        const m = MAPS.find(x => x.id === state.mapId);
+        const hiddenFlag = document.getElementById('chk-place-hidden').checked;
+        if (m && m.encounter) m.encounter.forEach(e => placeToken(e.presetId, e.x, e.y, hiddenFlag));
+        toggleDrawer(null);
+      };
+      document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); selectedTokenIdx = null; save(); renderTokens(); };
+      document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; selectedTokenIdx = null; save(); renderTokens(); };
+      document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ทั้ง 7 ใบใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIdx = null; save(); renderTokens(); };
+
+      // Initiative Tracker
+      function renderInitiative() {
+        const init = state.initiative;
+        document.getElementById('init-round-pill').textContent = `รอบที่ ${init.round}`;
+        document.getElementById('init-badge').textContent = init.entries.length ? `(${init.entries.length})` : '';
+        const listEl = document.getElementById('init-list');
+        const strip = document.getElementById('combat-strip');
+        if (!init.entries.length) {
+          listEl.innerHTML = '<div class="muted">ยังไม่มีคิวต่อสู้ กด "⚡ ดึงหมากในแมพนี้ + ทอย Init" หรือพิมพ์เพิ่มได้เลย</div>';
+          strip.classList.add('hidden');
+          return;
+        }
+        init.index = ((init.index % init.entries.length) + init.entries.length) % init.entries.length;
+        const cur = init.entries[init.index];
+        strip.classList.remove('hidden');
+        document.getElementById('combat-strip-text').textContent = `⚔️ รอบที่ ${init.round} • เทิร์นปัจจุบัน: ${cur.side === 'hero' ? '🛡️' : '👹'} ${cur.name} (Init ${cur.score})`;
+        listEl.innerHTML = init.entries.map((e, i) => `
+          <div class="init-item ${i === init.index ? 'active-turn' : ''}">
+            <span>${i === init.index ? '👉 ' : ''}${e.side === 'hero' ? '🛡️' : '👹'} <strong>${e.name}</strong></span>
+            <div class="row" style="gap:5px">
+              <span class="pill" style="padding:1px 7px">${e.score}</span>
+              <button class="mini danger" onclick="removeInit(${i})">×</button>
+            </div>
+          </div>`).join('');
+      }
+      window.stepInit = (delta) => {
+        const init = state.initiative;
+        if (!init.entries.length) return;
+        init.index += delta;
+        if (init.index >= init.entries.length) { init.index = 0; init.round += 1; }
+        else if (init.index < 0) { init.index = init.entries.length - 1; init.round = Math.max(1, init.round - 1); }
+        save(); renderInitiative();
+      };
+      window.removeInit = (idx) => {
+        state.initiative.entries.splice(idx, 1);
+        if (state.initiative.index >= state.initiative.entries.length) state.initiative.index = 0;
+        save(); renderInitiative();
+      };
+      document.getElementById('btn-init-next').onclick = () => stepInit(1);
+      document.getElementById('btn-init-prev').onclick = () => stepInit(-1);
+      document.getElementById('btn-init-reset').onclick = () => { state.initiative = { round: 1, index: 0, entries: [] }; save(); renderInitiative(); };
+      document.getElementById('btn-init-add').onclick = () => {
+        const name = document.getElementById('init-name').value.trim();
+        if (!name) return;
+        const score = Number(document.getElementById('init-val').value) || (Math.floor(Math.random() * 20) + 1);
+        const side = document.getElementById('init-side').value;
+        state.initiative.entries.push({ name, score, side });
+        state.initiative.entries.sort((a, b) => b.score - a.score);
+        document.getElementById('init-name').value = '';
+        document.getElementById('init-val').value = '';
+        save(); renderInitiative();
+      };
+      document.getElementById('btn-init-pull').onclick = () => {
+        const list = (state.tokensByMap[state.mapId] || []).filter(t => t.presetId !== 'lan');
+        if (!list.length) { alert('ยังไม่มีหมากบนแผนที่นี้ครับ กรุณาวางหมากก่อน'); return; }
+        const counts = {};
+        state.initiative = {
+          round: 1, index: 0,
+          entries: list.map(t => {
+            const p = TOKEN_PRESETS.find(x => x.id === t.presetId) || TOKEN_PRESETS[0];
+            counts[p.label] = (counts[p.label] || 0) + 1;
+            const suffix = counts[p.label] > 1 ? ` #${counts[p.label]}` : '';
+            const score = Math.floor(Math.random() * 20) + 1 + (p.initMod || 0);
+            return { name: p.label + suffix, score, side: p.group };
+          }).sort((a, b) => b.score - a.score)
+        };
+        save(); renderInitiative();
+      };
+
+      // Trackers
+      const phaseOf = h => h>=6&&h<=9?'🌅 รุ่งสางหมอกจาง':h>=10&&h<=14?'☀️ ช่วงแดดสั้นแห่งหุบเขา':h>=15&&h<=17?'🌇 ยามสนธยา':'🌑 รัตติกาล';
+      function renderTrackers() {
+        const hh = String(state.hour).padStart(2,'0');
+        document.getElementById('hdr-time').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
+        document.getElementById('hdr-clock').textContent = `Eclipse ${state.clock}/10`;
+        document.getElementById('hdr-lantern').textContent = `ตะเกียง ${state.lantern} ชม.`;
+        document.getElementById('clock-val').textContent = `${state.clock} / 10`;
+        document.getElementById('clock-bars').innerHTML = Array.from({length:10},(_,i)=>`<div class="clock-cell ${i<state.clock?'on':''}"></div>`).join('');
+        document.getElementById('clock-stage').innerHTML = state.clock>=9?'<strong>9–10 มหาสุริยคราส!</strong> Final Siege ทันที':state.clock>=6?'<strong>6–8 รัตติกาลอำมหิต:</strong> ห้าม Long Rest นอก Sanctuary; ฮีลในที่มืดลดครึ่ง':state.clock>=3?'<strong>3–5 อัสดงคืบคลาน:</strong> Darkvision ลดครึ่ง; Undead +1 Attack':'<strong>0–2 รุ่งสางสลัว:</strong> ปกติ ตะเกียง 1 ขวด = 6 ชม.';
+        document.getElementById('time-phase').textContent = phaseOf(state.hour);
+        document.getElementById('time-display').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
+        document.getElementById('lantern-display').textContent = `${state.lantern} ชั่วโมง`;
+        const w = document.getElementById('lantern-warn');
+        w.classList.toggle('hidden', state.lantern > 0);
+        if (state.lantern === 0) w.textContent = '⚠️ ตะเกียงดับแล้ว! หากอยู่ในหมอกทุกคนต้องทอย CON Save (DC 10+T) ทุก 1 ชม.';
+        document.getElementById('factions-list').innerHTML = FACTIONS_META.map(f => {
+          const v = state.factions[f.key]||0;
+          return `<div class="inner"><div class="row between"><strong>${f.name}</strong><div class="row"><button class="mini" onclick="adjFaction('${f.key}',-1)">-</button><strong>${v>0?'+'+v:v}</strong><button class="mini" onclick="adjFaction('${f.key}',1)">+</button></div></div><div class="muted">${v>=2?'✅ '+f.ally:v<=-2?'⚠️ '+f.enemy:'เป็นกลาง'}</div></div>`;
+        }).join('');
+      }
+      document.getElementById('clock-dec').onclick = () => { state.clock = Math.max(0, state.clock-1); save(); renderTrackers(); };
+      document.getElementById('clock-inc').onclick = () => { state.clock = Math.min(10, state.clock+1); save(); renderTrackers(); };
+      document.getElementById('clock-reset').onclick = () => { state.clock = 0; save(); renderTrackers(); };
+      document.getElementById('time-reset').onclick = () => { state.day = 1; state.hour = 20; state.lantern = 6; save(); renderTrackers(); };
+      document.getElementById('factions-reset').onclick = () => { state.factions = {wardens:0,lantern:0,mirror:0}; save(); renderTrackers(); };
+      window.stepTime = (h, m) => { const t = state.hour+h; state.day += Math.floor(t/24); state.hour = t%24; if(m) state.lantern = Math.max(0, state.lantern-h); save(); renderTrackers(); };
+      window.refillLantern = () => { state.lantern = Math.min(48, state.lantern+6); save(); renderTrackers(); };
+      window.adjFaction = (k, d) => { state.factions[k] = Math.max(-3, Math.min(3, (state.factions[k]||0)+d)); save(); renderTrackers(); };
+
+      const taintEl = document.getElementById('taint-slider');
+      const updateTaint = () => {
+        const t = Number(taintEl.value); state.taintPreview = t;
+        document.getElementById('taint-num').textContent = t;
+        document.getElementById('taint-dc').textContent = `CON Save DC ${10+t}`;
+        document.getElementById('taint-detail').innerHTML = `<strong>${TAINT_TIERS[t][0]}:</strong> ${TAINT_TIERS[t][1]}`;
+        save();
+      };
+      taintEl.value = state.taintPreview || 0;
+      taintEl.oninput = updateTaint;
+      document.getElementById('taint-reset').onclick = () => { taintEl.value = 0; updateTaint(); };
+
+      const renderLog = () => { document.getElementById('roll-log').innerHTML = logs.length ? logs.join('<br>') : '<span class="muted">กดปุ่มด้านบนเพื่อทอยเต๋า...</span>'; };
+      const pushLog = h => { logs.unshift(h); if(logs.length>6) logs.pop(); renderLog(); };
+      document.getElementById('btn-clear-log').onclick = () => { logs.length = 0; renderLog(); };
+      window.quickRoll = expr => {
+        const r = n => Math.floor(Math.random()*n)+1;
+        if (expr==='2d20kh1'){ const a=r(20),b=r(20); pushLog(`🎲 Adv → [${a}, ${b}] = <strong>${Math.max(a,b)}</strong>`); return; }
+        if (expr==='2d20kl1'){ const a=r(20),b=r(20); pushLog(`🎲 Dis → [${a}, ${b}] = <strong>${Math.min(a,b)}</strong>`); return; }
+        const m = expr.match(/^(\d+)d(\d+)([+-]\d+)?$/); if(!m) return;
+        const rs = Array.from({length:+m[1]},()=>r(+m[2])), mod = m[3]?+m[3]:0, tot = rs.reduce((a,b)=>a+b,0)+mod;
+        pushLog(`🎲 ${expr} → [${rs.join(', ')}]${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''} = <strong>${tot}</strong>`);
+      };
+      window.rollMistEncounter = () => { const v = Math.floor(Math.random()*8)+1; pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`); };
+
+      function renderHeroes() {
+        document.getElementById('heroes-grid').innerHTML = HEROES.map(h => {
+          const tr = state.heroTrack[h.id] || { hp: h.hp, taint: 0 };
+          const effMax = tr.taint >= 2 ? Math.max(1, h.hp - 1) : h.hp;
+          return `
+            <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+              <div class="row" style="flex-wrap:nowrap">
+                <img src="${h.img}" alt="${h.name}" class="avatar" style="border:2px solid var(--gold)" />
+                <div>
+                  <strong>${h.name}</strong>
+                  <div class="muted">${h.sub}</div>
+                  <button class="mini primary" style="margin-top:4px" onclick="sendToMap('${h.id}')">📍 วางลงแมพ</button>
+                </div>
+              </div>
+              <div class="grid-2" style="gap:6px;grid-template-columns:1fr 1fr">
+                <div class="inner row between"><span>❤️ ${tr.hp}/${effMax}</span><div class="row" style="gap:4px"><button class="mini" onclick="adjHero('${h.id}','hp',-1)">-</button><button class="mini" onclick="adjHero('${h.id}','hp',1)">+</button></div></div>
+                <div class="inner row between"><span>🌫️ T${tr.taint}/5</span><div class="row" style="gap:4px"><button class="mini" onclick="adjHero('${h.id}','taint',-1)">-</button><button class="mini" onclick="adjHero('${h.id}','taint',1)">+</button></div></div>
+              </div>
+              <div class="stat-mini">
+                <div class="inner">🛡️ AC ${h.ac}</div><div class="inner">⚡ ${h.init}</div><div class="inner">🏃 ${h.spd}</div><div class="inner">👁️ PP ${h.pp}</div>
+              </div>
+              <div class="inner" style="font-family:monospace;font-size:11px">${h.stats}</div>
+              <div><strong>🎯 ทักษะ:</strong> ${h.skills}</div>
+              <div><strong>🆙 Lv.2–5:</strong> ${h.lvls}</div>
+              <div class="muted">📝 ${h.hook}</div>
+            </div>`;
+        }).join('');
+      }
+      window.adjHero = (id, f, d) => {
+        const h = HEROES.find(x => x.id === id); if (!h) return;
+        state.heroTrack[id] ||= { hp: h.hp, taint: 0 };
+        state.heroTrack[id][f] = f==='hp' ? Math.max(0, Math.min(h.hp+20, state.heroTrack[id].hp+d)) : Math.max(0, Math.min(5, state.heroTrack[id].taint+d));
+        save(); renderHeroes();
+      };
+      document.getElementById('btn-reset-heroes').onclick = () => { state.heroTrack = defaultHeroTrack(); save(); renderHeroes(); };
+
+      function renderMonsters() {
+        const list = showBestiaryBosses ? MONSTERS : MONSTERS.filter(m => !m.boss);
+        document.getElementById('monsters-grid').innerHTML = list.map(m => `
           <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
             <div class="row" style="flex-wrap:nowrap">
-              <img src="${h.img}" alt="${h.name}" class="avatar" style="border:2px solid var(--gold)" />
+              <img src="${m.img}" alt="${m.name}" class="avatar" style="border:2px solid var(--danger)" />
               <div>
-                <strong>${h.name}</strong>
-                <div class="muted">${h.sub}</div>
-                <button class="mini primary" style="margin-top:4px" onclick="sendToMap('${h.id}')">📍 วางลงแมพ</button>
+                <strong>${m.name}</strong>
+                <div class="muted">${m.cr} • ${m.act}</div>
+                <button class="mini primary" style="margin-top:4px" onclick="sendToMap('${m.id}')">📍 วางลงแมพ</button>
               </div>
             </div>
-            <div class="grid-2" style="gap:6px;grid-template-columns:1fr 1fr">
-              <div class="inner row between"><span>❤️ ${tr.hp}/${effMax}</span><div class="row" style="gap:4px"><button class="mini" onclick="adjHero('${h.id}','hp',-1)">-</button><button class="mini" onclick="adjHero('${h.id}','hp',1)">+</button></div></div>
-              <div class="inner row between"><span>🌫️ T${tr.taint}/5</span><div class="row" style="gap:4px"><button class="mini" onclick="adjHero('${h.id}','taint',-1)">-</button><button class="mini" onclick="adjHero('${h.id}','taint',1)">+</button></div></div>
+            <div class="grid-2" style="gap:6px;grid-template-columns:1fr 1fr;text-align:center">
+              <div class="inner"><strong>❤️ HP ${m.hp}</strong></div>
+              <div class="inner"><strong>🛡️ AC ${m.ac}</strong></div>
             </div>
-            <div class="stat-mini">
-              <div class="inner">🛡️ AC ${h.ac}</div><div class="inner">⚡ ${h.init}</div><div class="inner">🏃 ${h.spd}</div><div class="inner">👁️ PP ${h.pp}</div>
-            </div>
-            <div class="inner" style="font-family:monospace;font-size:11px">${h.stats}</div>
-            <div><strong>🎯 ทักษะ:</strong> ${h.skills}</div>
-            <div><strong>🆙 Lv.2–5:</strong> ${h.lvls}</div>
-            <div class="muted">📝 ${h.hook}</div>
-          </div>`;
-      }).join('');
+            <div><strong>⚔️ โจมตี:</strong> ${m.attacks}</div>
+            <div style="color:var(--gold)"><strong>✨ จุดอ่อน/กลไก:</strong> ${m.weak}</div>
+            <div class="muted">📌 ${m.notes}</div>
+          </div>`).join('');
+      }
+      document.getElementById('btn-bestiary-boss-toggle').onclick = e => {
+        showBestiaryBosses = !showBestiaryBosses;
+        e.target.textContent = showBestiaryBosses ? '🙈 ซ่อนข้อมูลบอสใหญ่' : '👑 เปิดดูข้อมูลบอสใหญ่ (มีสปอยล์)';
+        renderMonsters();
+      };
+
+      window.sendToMap = id => {
+        state.activeToken = id;
+        setFogMode('off');
+        switchTab('maps');
+        toggleDrawer(null);
+        renderPalette();
+        placeToken(id, 42 + Math.floor(Math.random()*16), 42 + Math.floor(Math.random()*16), false);
+      };
+
+      document.getElementById('btn-reset-all').onclick = () => {
+        if (!confirm('รีเซ็ตสถานะทั้งหมด (หมากทุกแมพ, หมอกบังแผนที่, ลำดับเทิร์น, Eclipse Clock, เวลา/ตะเกียง, 3 ขั้วอำนาจ, HP/Taint ผู้เล่น และประวัติทอยเต๋า) กลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
+        localStorage.removeItem(KEY);
+        state = defaultState(); selectedTokenIdx = null; logs.length = 0; taintEl.value = 0;
+        setFogMode('off'); toggleDrawer(null);
+        save(); renderPalette(); renderMap(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
+      };
+
+      document.getElementById('btn-toggle-spoilers').onclick = e => {
+        const h = document.getElementById('dm-secret-content').classList.toggle('hidden');
+        e.target.textContent = h ? '🔓 เปิดดูโพย DM (มีสปอยล์)' : '🔒 ซ่อนโพย DM';
+      };
+
+      renderPalette(); renderMap(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
     }
-    window.adjHero = (id, f, d) => {
-      const h = HEROES.find(x => x.id === id); if (!h) return;
-      state.heroTrack[id] ||= { hp: h.hp, taint: 0 };
-      state.heroTrack[id][f] = f==='hp' ? Math.max(0, Math.min(h.hp+20, state.heroTrack[id].hp+d)) : Math.max(0, Math.min(5, state.heroTrack[id].taint+d));
-      save(); renderHeroes();
-    };
-    document.getElementById('btn-reset-heroes').onclick = () => { state.heroTrack = defaultHeroTrack(); save(); renderHeroes(); };
-
-    function renderMonsters() {
-      document.getElementById('monsters-grid').innerHTML = MONSTERS.map(m => `
-        <div class="card" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
-          <div class="row" style="flex-wrap:nowrap">
-            <img src="${m.img}" alt="${m.name}" class="avatar" style="border:2px solid var(--danger)" />
-            <div>
-              <strong>${m.name}</strong>
-              <div class="muted">${m.cr} • ${m.act}</div>
-              <button class="mini primary" style="margin-top:4px" onclick="sendToMap('${m.id}')">📍 วางลงแมพ</button>
-            </div>
-          </div>
-          <div class="grid-2" style="gap:6px;grid-template-columns:1fr 1fr;text-align:center">
-            <div class="inner"><strong>❤️ HP ${m.hp}</strong></div>
-            <div class="inner"><strong>🛡️ AC ${m.ac}</strong></div>
-          </div>
-          <div><strong>⚔️ โจมตี:</strong> ${m.attacks}</div>
-          <div style="color:var(--gold)"><strong>✨ จุดอ่อน/กลไก:</strong> ${m.weak}</div>
-          <div class="muted">📌 ${m.notes}</div>
-        </div>`).join('');
-    }
-
-    window.sendToMap = id => {
-      state.activeToken = id;
-      switchTab('maps');
-      renderPalette();
-      placeToken(id, 42 + Math.floor(Math.random()*16), 42 + Math.floor(Math.random()*16));
-    };
-
-    document.getElementById('btn-reset-all').onclick = () => {
-      if (!confirm('รีเซ็ตสถานะทั้งหมด (หมากทุกแมพ, Eclipse Clock, เวลา/ตะเกียง, 3 ขั้วอำนาจ, HP/Taint ผู้เล่น และประวัติทอยเต๋า) กลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
-      localStorage.removeItem(KEY);
-      state = defaultState(); selectedTokenIdx = null; logs.length = 0; taintEl.value = 0;
-      save(); renderPalette(); renderMap(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
-    };
-
-    document.getElementById('btn-toggle-spoilers').onclick = e => {
-      const h = document.getElementById('dm-secret-content').classList.toggle('hidden');
-      e.target.textContent = h ? '🔓 เปิดดูโพย DM (มีสปอยล์)' : '🔒 ซ่อนโพย DM';
-    };
-
-    renderPalette(); renderMap(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
   </script>
 </body>
 </html>
