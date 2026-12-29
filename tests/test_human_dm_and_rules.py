@@ -8,7 +8,12 @@ from typing import Any
 
 import pytest
 
-from dnd_dm_bot.bot import build_dm_lore_embed, build_help_embed, build_rules_embed
+from dnd_dm_bot.bot import (
+    build_dm_lore_embed,
+    build_help_embed,
+    build_player_lore_welcome_embed,
+    build_rules_embed,
+)
 from dnd_dm_bot.content_loader import load_game_content
 from dnd_dm_bot.database import GameDatabase
 from dnd_dm_bot.dm_engine import GeminiDMEngine
@@ -58,6 +63,7 @@ def test_co_dm_assist_does_not_pollute_player_history_and_whisper_works(tmp_path
 def test_rules_and_help_embeds_build_within_discord_limits() -> None:
     content = load_game_content(Path(__file__).resolve().parent.parent / "content")
     embeds = [
+        build_player_lore_welcome_embed(content),
         build_rules_embed(compact=True),
         build_rules_embed(compact=False),
         build_help_embed(),
@@ -68,3 +74,14 @@ def test_rules_and_help_embeds_build_within_discord_limits() -> None:
         assert len(embed.fields) >= 2
         for f in embed.fields:
             assert len(f.value or "") <= 1024
+
+
+def test_delete_campaign_cascades_cleanly(tmp_path: Path) -> None:
+    db = GameDatabase(tmp_path / "delete.db")
+    db.ensure_campaign(999)
+    db.upsert_character(999, 1, "เซราฟิน", "Human", "Paladin")
+    db.append_message(999, "user", "เซราฟิน", "ทดสอบ")
+    assert db.delete_campaign(999) is True
+    assert db.get_campaign(999) is None
+    assert db.list_characters(999) == []
+    assert db.count_messages(999) == 0

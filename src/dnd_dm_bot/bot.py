@@ -230,6 +230,49 @@ def build_rules_embed(compact: bool = False) -> discord.Embed:
     return embed
 
 
+def build_player_lore_welcome_embed(content: GameContent) -> discord.Embed:
+    """Build a spoiler-free Player Lore & World Intro embed for #rules-and-lore."""
+    embed = discord.Embed(
+        title=f"🌅 ปฐมบทแคมเปญ: {content.campaign_title}",
+        description=(
+            "> *\"ในอาเอเธลวาร์น ความมืดไม่ใช่แค่ช่วงเวลาของวัน แต่มันคือสัตว์ร้ายที่คอยเคาะหน้าต่างยามค่ำคืน "
+            "สิ่งเดียวที่กั้นระหว่างพวกเจ้ากับความตาย คือแสงสีอำพันจากตะเกียงหินกลางหมู่บ้าน... "
+            "และเมื่อคืนที่ผ่านมา ตะเกียงดวงนั้นได้ดับลงเป็นครั้งแรกในรอบร้อยปี\"*"
+        ),
+        color=discord.Color.gold(),
+    )
+    embed.add_field(
+        name="🏔️ โลกของหุบเขาอาเอเธลวาร์น (ข้อมูลสำหรับผู้เล่น — ไม่มีสปอยล์)",
+        value=(
+            "• **หุบเขาอาเอเธลวาร์น** ถูกล้อมด้วยเทือกเขาสูงชันจนแสงอาทิตย์ส่องถึงเพียงไม่กี่ชั่วโมงต่อวัน (10:00–14:00 น.)\n"
+            "• อารยธรรมอยู่รอดได้ด้วย **ศิลาสุริยัน (The Hearth-Sun Shard)** ที่ลอยอยู่เหนือยอด **หอคอยศิลาขาว [A]**\n"
+            "• เมื่อ 100 ปีก่อนเกิด **\"คืนกระจกแตก\"** ศิลาแตกร้าว เกิด **หมอกสีขี้เถ้า (Ash-Mist)** ปกคลุมรอบนอกและปลุกชีพคนตาย\n"
+            "• ปัจจุบันแสงจากศิลาสุริยันเริ่มหรี่ลงทุกวัน และเมื่อคืนตะเกียงใหญ่ของ **หมู่บ้านด่านโคมดับ [C]** เพิ่งดับลงอย่างปริศนา!"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="⚖️ 3 ขั้วอำนาจในหุบเขา (ข่าวลือสาธารณะ)",
+        value=(
+            "• **ภาคีผู้เฝ้าสุริยัน (The Sun-Wardens):** ผู้ปกครองและนักบวชผู้ดูแลแสงบนหอคอยและเมืองหลวงนครากระจกเงา\n"
+            "• **สหภาพโคมไฟ (The Lantern Guild):** สมาคมพ่อค้า ช่างฝีมือ และผู้ค้าน้ำมันตะเกียงอำพันที่คอยช่วยเหลือชาวบ้านชายขอบ\n"
+            "• **กลุ่มผู้กระซิบในกระจก (The Mirror-Bound):** กลุ่มลึกลับที่เชื่อว่าความจริงของคืนกระจกแตกถูกปกปิดไว้"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🎙️ กติกามารยาทบนโต๊ะเล่น (Voice & Text)",
+        value=(
+            "• **เริ่มแรก:** เข้าไปในห้อง `#aethel-varn-play` แล้วพิมพ์ `/char_roster` เพื่อพรีวิว 7 สายและกดเลือกตัวละคร\n"
+            "• **คุยในห้องเสียง:** วางแผนและสวมบทบาทใน `🔊 โต๊ะผจญภัย` แล้วใช้คำสั่งทอยเต๋า/ใช้ของ/เปิดแผนที่ควบคู่ในแชท\n"
+            "• **คุย OOC ในโหมดแชท:** หากเปิดโหมด Auto-DM ให้พิมพ์ `//` นำหน้าข้อความนอกเกม\n"
+            "• **ความเป็นส่วนตัว:** `/char_sheet` แสดงผลเฉพาะคุณคนเดียว ไม่รกห้องแชท (ใส่ `public:True` เมื่ออยากโชว์เพื่อน)"
+        ),
+        inline=False,
+    )
+    return embed
+
+
 def build_help_embed() -> discord.Embed:
     embed = discord.Embed(
         title="🧭 คู่มือคำสั่งทั้งหมดของบอท (รองรับทั้ง Human DM และ AI DM)",
@@ -253,6 +296,7 @@ def build_help_embed() -> discord.Embed:
         name="🎭 คำสั่งคุมเกมสำหรับ Human DM (Admin หรือ Role `DM`)",
         value=(
             "• `/dm_setup_server` — สร้าง Role `DM`/`Player`, ห้อง 5 ห้อง และปักหมุดกติกา/โพยลับอัตโนมัติ!\n"
+            "• `/dm_campaign_room` — สร้างห้องแคมเปญใหม่ / Archive ห้องเก่า / ลบห้องพร้อมล้างเซฟ\n"
             "• `/dm_role` — แจกหรือถอด Role `Player` / `DM` ให้เพื่อนในเซิร์ฟเวอร์\n"
             "• `/dm_lore` — เปิดโพยความลับ DM-only, NPC, ห้อง R1-R6, Stat บอส, Fail-Forward (เห็นคนเดียว)\n"
             "• `/dm_start human_dm:True` — เริ่มแคมเปญแบบคุณเป็น DM เอง (ไม่เรียก AI)\n"
@@ -868,9 +912,24 @@ class DnDDMBot(discord.Client):
                     },
                 )
                 if rules_created or repost_pins:
+                    welcome_embed = build_player_lore_welcome_embed(self.content)
+                    reg_map = self.content.get_map("regional") or {}
+                    reg_img_rel = reg_map.get("image", "").strip()
+                    reg_img_path = (
+                        self.config.content_dir.resolve().parent / reg_img_rel
+                        if reg_img_rel
+                        else None
+                    )
+                    if reg_img_path and reg_img_path.exists():
+                        map_file = discord.File(reg_img_path, filename=reg_img_path.name)
+                        welcome_embed.set_image(url=f"attachment://{reg_img_path.name}")
+                        m0 = await rules_ch.send(embed=welcome_embed, file=map_file)
+                    else:
+                        m0 = await rules_ch.send(embed=welcome_embed)
                     m1 = await rules_ch.send(embed=build_rules_embed(compact=False))
                     m2 = await rules_ch.send(embed=build_help_embed())
                     try:
+                        await m0.pin()
                         await m1.pin()
                         await m2.pin()
                     except discord.Forbidden:
@@ -916,9 +975,11 @@ class DnDDMBot(discord.Client):
                 if dm_created or repost_pins:
                     s1 = await dm_ch.send(embed=build_dm_lore_embed("secrets", self.content))
                     s2 = await dm_ch.send(embed=build_dm_lore_embed("reliquary", self.content))
+                    s3 = await dm_ch.send(embed=build_dm_lore_embed("contingencies", self.content))
                     try:
                         await s1.pin()
                         await s2.pin()
+                        await s3.pin()
                     except discord.Forbidden:
                         pass
 
@@ -967,6 +1028,151 @@ class DnDDMBot(discord.Client):
                 inline=False,
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
+
+        @self.tree.command(name="dm_campaign_room", description="[DM/Admin] สร้างห้องแคมเปญใหม่, Archive ห้องที่เล่นจบเป็นอ่านอย่างเดียว, หรือลบห้องพร้อมล้างเซฟ")
+        @app_commands.describe(
+            action="create = สร้างห้องแคมเปญใหม่ | archive = ล็อกเป็นอ่านอย่างเดียว | delete = ลบห้อง + ล้างเซฟ",
+            room_name="ชื่อห้องใหม่ (ใช้เมื่อเลือก action: create เช่น campaign-2-dragon-heist)",
+            channel="ห้องเป้าหมายสำหรับ archive/delete (เว้นว่าง = ห้องที่กดคำสั่งอยู่)",
+            category_name="ชื่อหมวดหมู่สำหรับสร้างห้องใหม่ (ค่าเริ่มต้น: Dungeon and Dragon)",
+        )
+        @app_commands.choices(
+            action=[
+                app_commands.Choice(name="✨ สร้างห้องแคมเปญใหม่ (Create)", value="create"),
+                app_commands.Choice(name="📦 เก็บเข้ากรุอ่านอย่างเดียว (Archive)", value="archive"),
+                app_commands.Choice(name="🗑️ ลบห้องและล้างเซฟในฐานข้อมูล (Delete)", value="delete"),
+            ]
+        )
+        async def dm_campaign_room(
+            interaction: discord.Interaction,
+            action: str,
+            room_name: str = "",
+            channel: discord.TextChannel | None = None,
+            category_name: str = "Dungeon and Dragon",
+        ) -> None:
+            guild = interaction.guild
+            if guild is None:
+                await interaction.response.send_message("คำสั่งนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ Discord เท่านั้นครับ", ephemeral=True)
+                return
+            if not is_dm_or_admin(interaction):
+                await interaction.response.send_message(
+                    "🔒 คำสั่งนี้จำกัดเฉพาะ **Admin** หรือผู้ที่มี Role **`DM`** เท่านั้นครับ", ephemeral=True
+                )
+                return
+            if not guild.me.guild_permissions.manage_channels:
+                await interaction.response.send_message(
+                    "⚠️ บอทยังไม่มีสิทธิ์ `Manage Channels` ในเซิร์ฟเวอร์นี้ครับ", ephemeral=True
+                )
+                return
+
+            dm_role = next((r for r in guild.roles if r.name.strip().lower() == "dm"), None)
+            player_role = next((r for r in guild.roles if r.name.strip().lower() == "player"), None)
+
+            if action == "create":
+                clean_name = room_name.strip().lower().replace(" ", "-")
+                if not clean_name:
+                    await interaction.response.send_message(
+                        "กรุณาระบุ `room_name` สำหรับห้องแคมเปญใหม่ เช่น `campaign-2` ครับ", ephemeral=True
+                    )
+                    return
+                category = next(
+                    (c for c in guild.categories if c.name.strip().lower() == category_name.strip().lower()),
+                    None,
+                )
+                overwrites: dict[discord.Role | discord.Member, discord.PermissionOverwrite] = {
+                    guild.default_role: discord.PermissionOverwrite(view_channel=False),
+                    guild.me: discord.PermissionOverwrite(
+                        view_channel=True,
+                        send_messages=True,
+                        embed_links=True,
+                        attach_files=True,
+                        read_message_history=True,
+                        manage_messages=True,
+                    ),
+                }
+                if player_role:
+                    overwrites[player_role] = discord.PermissionOverwrite(
+                        view_channel=True,
+                        send_messages=True,
+                        read_message_history=True,
+                        use_application_commands=True,
+                    )
+                if dm_role:
+                    overwrites[dm_role] = discord.PermissionOverwrite(
+                        view_channel=True,
+                        send_messages=True,
+                        embed_links=True,
+                        attach_files=True,
+                        read_message_history=True,
+                        manage_messages=True,
+                    )
+                try:
+                    created = await guild.create_text_channel(
+                        name=clean_name,
+                        category=category,
+                        topic="ห้องแคมเปญ D&D — เซฟและตัวละครแยกอิสระสำหรับห้องนี้",
+                        overwrites=overwrites,
+                        reason=f"New D&D campaign room by {interaction.user}",
+                    )
+                except discord.Forbidden:
+                    await interaction.response.send_message("⚠️ บอทไม่มีสิทธิ์สร้างห้องในหมวดหมู่นี้ครับ", ephemeral=True)
+                    return
+                await interaction.response.send_message(
+                    f"✨ สร้างห้องแคมเปญใหม่ {created.mention} เรียบร้อยแล้ว! เข้าไปพิมพ์ `/dm_start` และ `/char_roster` ในห้องใหม่ได้เลยครับ"
+                )
+                return
+
+            target_ch = channel or (interaction.channel if isinstance(interaction.channel, discord.TextChannel) else None)
+            if target_ch is None:
+                await interaction.response.send_message("กรุณาระบุ `channel` ที่ต้องการดำเนินการครับ", ephemeral=True)
+                return
+
+            if action == "archive":
+                archived_name = target_ch.name if target_ch.name.startswith("archived-") else f"archived-{target_ch.name}"
+                overwrites = dict(target_ch.overwrites)
+                if player_role:
+                    overwrites[player_role] = discord.PermissionOverwrite(
+                        view_channel=True, send_messages=False, read_message_history=True
+                    )
+                overwrites[guild.default_role] = discord.PermissionOverwrite(view_channel=False)
+                try:
+                    await target_ch.edit(
+                        name=archived_name[:100],
+                        overwrites=overwrites,
+                        topic=f"📦 [ARCHIVED] {target_ch.topic or 'แคมเปญที่จบแล้ว — อ่านได้อย่างเดียว'}",
+                        reason=f"Archived campaign room by {interaction.user}",
+                    )
+                    self.db.set_auto_listen(target_ch.id, False)
+                except discord.Forbidden:
+                    await interaction.response.send_message("⚠️ บอทไม่มีสิทธิ์แก้ไขห้องนี้ครับ", ephemeral=True)
+                    return
+                await interaction.response.send_message(
+                    f"📦 เก็บห้อง {target_ch.mention} เข้ากรุเป็นแบบ **อ่านอย่างเดียว** และปิด Auto-DM เรียบร้อยแล้วครับ!"
+                )
+                return
+
+            # action == "delete" -> require confirmation button!
+            async def _confirm_delete(btn_inter: discord.Interaction) -> None:
+                ch_name = target_ch.name
+                ch_id = target_ch.id
+                await btn_inter.response.edit_message(content=f"🗑️ กำลังลบห้อง `#{ch_name}` และล้างเซฟในฐานข้อมูล...", view=None)
+                try:
+                    self.db.delete_campaign(ch_id)
+                    await target_ch.delete(reason=f"Deleted campaign room by {interaction.user}")
+                except discord.Forbidden:
+                    await btn_inter.followup.send("⚠️ บอทไม่มีสิทธิ์ลบห้องนี้ครับ", ephemeral=True)
+
+            view = ConfirmActionView(
+                owner_id=interaction.user.id,
+                on_confirm=_confirm_delete,
+                confirm_label=f"ยืนยันลบ #{target_ch.name}",
+            )
+            await interaction.response.send_message(
+                f"⚠️ **คำเตือน!** คุณกำลังจะลบห้อง {target_ch.mention} **อย่างถาวร** พร้อมล้างเซฟแคมเปญ ตัวละคร และประวัติทั้งหมดของห้องนี้ใน SQLite!\n"
+                "*(หากแค่อยากเก็บประวัติไว้อ่าน แนะนำใช้ `action: Archive` แทนครับ)*",
+                view=view,
+                ephemeral=True,
+            )
 
         @self.tree.command(name="dm_role", description="[DM/Admin] แจกหรือถอด Role 'Player' หรือ 'DM' ให้เพื่อนในเซิร์ฟเวอร์")
         @app_commands.describe(

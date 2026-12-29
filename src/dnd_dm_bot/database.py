@@ -263,6 +263,12 @@ class GameDatabase:
 
     # ---------- Campaigns ----------
 
+    def delete_campaign(self, channel_id: int) -> bool:
+        """Delete a campaign (and cascade-delete its characters and messages)."""
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM campaigns WHERE channel_id = ?", (channel_id,))
+            return cur.rowcount > 0
+
     def get_campaign(self, channel_id: int) -> CampaignState | None:
         with self._connect() as conn:
             row = conn.execute(
