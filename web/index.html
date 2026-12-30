@@ -567,11 +567,11 @@
             <div id="map-sub" class="muted" style="margin-bottom:8px"></div>
             <ul id="map-legend"></ul>
           </div>
-          <!-- Casual Quick Dice Box right beside the map -->
+          <!-- Casual Quick 3D Dice Box right beside the map -->
           <div class="inner" style="display:flex;flex-direction:column;gap:6px">
             <div class="row between">
-              <strong style="font-size:12px">🎲 ทอยเต๋าด่วน (DM)</strong>
-              <span id="mini-roll-out" class="muted">คลิกเพื่อทอย</span>
+              <strong style="font-size:12px">✨ ทอยเต๋า 3 มิติ (Genshin)</strong>
+              <span id="discord-bridge-pill" class="muted" title="เมื่อเปิดบอท Discord (run.bat) คำสั่ง /roll ของทุกคนจะเด้งเป็นเต๋า 3 มิติขึ้นจอนี้ทันที!">⚪ Discord ออฟไลน์</span>
             </div>
             <div class="row">
               <button class="mini" onclick="miniRoll('1d20')">d20</button>
@@ -580,6 +580,12 @@
               <button class="mini" onclick="miniRoll('1d8')">d8</button>
               <button class="mini" onclick="miniRoll('2d6')">2d6</button>
               <button class="mini primary" onclick="miniRoll('mist')">☁️ หมอก</button>
+            </div>
+            <div class="row between">
+              <label class="row muted" style="gap:4px;cursor:pointer;font-size:11px">
+                <input id="chk-dice-share" type="checkbox" checked /> 📺 โชว์บนจอเพื่อน
+              </label>
+              <span id="mini-roll-out" class="muted" style="font-size:11px">พร้อมทอย</span>
             </div>
           </div>
           <details class="inner casual-guide">
@@ -637,8 +643,42 @@
 
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div class="row between">
-          <strong>🌫️ Ash-Taint &amp; 🎲 ทอยเต๋า + เหตุการณ์หมอก</strong>
+          <strong>✨ ทอยเต๋า 3 มิติ (แยกสีผู้เล่น) &amp; Ash-Taint</strong>
           <button id="btn-clear-log" class="mini">🧹 ล้างประวัติ</button>
+        </div>
+        <div class="inner" style="display:flex;flex-direction:column;gap:7px">
+          <div class="row">
+            <select id="d3d-theme" title="เลือกสีลูกเต๋าคริสตัลตามผู้เล่น/อาชีพ" style="flex:1;min-width:155px">
+              <option value="obsidian|DM">🐉 ทองรัตติกาล — DM</option>
+              <option value="solar|เซราฟิน|Paladin">☀️ ทองสุริยัน — เซราฟิน (Paladin)</option>
+              <option value="amethyst|เว็กซ์|Rogue">🔮 ม่วงอเมทิสต์ — เว็กซ์ (Rogue)</option>
+              <option value="cryo|เอลาร่า|Wizard">❄️ ฟ้าคริสตัล — เอลาร่า (Wizard)</option>
+              <option value="amber|บราเดอร์ โอเรน|Cleric">✨ บุษราคัม — โอเรน (Cleric)</option>
+              <option value="anemo|ธอร์น|Ranger">🍃 เขียวมรกต — ธอร์น (Ranger)</option>
+              <option value="pyro|วาร์กัส|Barbarian">🔥 แดงทับทิม — วาร์กัส (Barbarian)</option>
+              <option value="rose|โครา|Bard">🌸 โรสควอตซ์ — โครา (Bard)</option>
+            </select>
+            <select id="d3d-count" style="width:66px" title="จำนวนลูกเต๋า">
+              <option value="1">1 ลูก</option><option value="2">2 ลูก</option><option value="3">3 ลูก</option>
+              <option value="4">4 ลูก</option><option value="5">5 ลูก</option><option value="6">6 ลูก</option>
+            </select>
+            <select id="d3d-sides" style="width:74px" title="ชนิดลูกเต๋า">
+              <option value="20" selected>d20</option><option value="4">d4</option><option value="6">d6</option>
+              <option value="8">d8</option><option value="10">d10</option><option value="12">d12</option><option value="100">d100</option>
+            </select>
+            <input id="d3d-mod" type="number" value="0" min="-10" max="25" style="width:58px" title="ค่าโบนัส (+/-)" />
+            <button id="btn-d3d-custom" class="primary">✨ ทอย 3 มิติ!</button>
+          </div>
+          <div class="row">
+            <button class="mini" onclick="quickRoll('1d20')">1d20</button>
+            <button class="mini" onclick="quickRoll('2d20kh1')">Adv</button>
+            <button class="mini" onclick="quickRoll('2d20kl1')">Dis</button>
+            <button class="mini" onclick="quickRoll('1d8')">1d8</button>
+            <button class="mini" onclick="quickRoll('2d6+3')">2d6+3</button>
+            <button class="mini" onclick="quickRoll('2d4+2')">ฮีล 2d4+2</button>
+            <button class="mini" onclick="quickRoll('1d100')">d100</button>
+            <button class="mini primary" onclick="rollMistEncounter()">☁️ สุ่มหมอก 1d8</button>
+          </div>
         </div>
         <div class="inner">
           <div class="row between">
@@ -648,16 +688,7 @@
           <input id="taint-slider" type="range" min="0" max="5" value="0" style="width:100%;accent-color:var(--gold)" />
           <div id="taint-detail" class="muted"></div>
         </div>
-        <div class="row">
-          <button onclick="quickRoll('1d20')">1d20</button>
-          <button onclick="quickRoll('2d20kh1')">Adv</button>
-          <button onclick="quickRoll('2d20kl1')">Dis</button>
-          <button onclick="quickRoll('1d8')">1d8</button>
-          <button onclick="quickRoll('2d6+3')">2d6+3</button>
-          <button onclick="quickRoll('2d4+2')">ฮีล 2d4+2</button>
-          <button onclick="rollMistEncounter()" class="primary">🌫️ สุ่มหมอก 1d8</button>
-        </div>
-        <div id="roll-log" class="inner" style="min-height:76px;font-size:13px"><span class="muted">กดปุ่มด้านบนเพื่อทอยเต๋า...</span></div>
+        <div id="roll-log" class="inner" style="min-height:76px;font-size:13px"><span class="muted">กดปุ่มด้านบน หรือพิมพ์ /roll ใน Discord เพื่อทอยเต๋า 3 มิติ...</span></div>
       </div>
     </section>
 
@@ -728,8 +759,11 @@
     </section>
   </div>
 
+  <script src="./dice3d.js"></script>
   <script>
     const IS_PLAYER_VIEW = new URLSearchParams(location.search).get('view') === 'player';
+    const DICE_EVENT_KEY = 'aethel_varn_last_dice_v4';
+    const BRIDGE_URL = new URLSearchParams(location.search).get('bridge') || ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port ? location.origin : 'http://127.0.0.1:8765');
     const FOG_COLS = 32, FOG_ROWS = 24, FOG_LEN = FOG_COLS * FOG_ROWS;
     const FOG_ALL_COVERED = '1'.repeat(FOG_LEN);
     const FOG_ALL_CLEAR = '0'.repeat(FOG_LEN);
@@ -1036,6 +1070,8 @@
           if (ev.data.customMap) pvCustomMap = ev.data.customMap;
           if (ev.data.cam) pvCam = ev.data.cam;
           renderPlayerShell();
+        } else if (ev.data && ev.data.type === 'VTT_DICE_3D' && ev.data.event && !ev.data.event.is_secret) {
+          if (window.GenshinDice3D) window.GenshinDice3D.enqueueRoll(ev.data.event);
         }
       });
       if (vttChan) {
@@ -1045,6 +1081,8 @@
             if (ev.data.customMap) pvCustomMap = ev.data.customMap;
             if (ev.data.cam) pvCam = ev.data.cam;
             renderPlayerShell();
+          } else if (ev.data && ev.data.type === 'VTT_DICE_3D' && ev.data.event && !ev.data.event.is_secret) {
+            if (window.GenshinDice3D) window.GenshinDice3D.enqueueRoll(ev.data.event);
           }
         };
       }
@@ -1052,8 +1090,16 @@
         if (ev.key === LIVE_KEY && ev.newValue) {
           state = JSON.parse(ev.newValue);
           renderPlayerShell();
+        } else if (ev.key === DICE_EVENT_KEY && ev.newValue) {
+          try {
+            const evt = JSON.parse(ev.newValue);
+            if (evt && !evt.is_secret && window.GenshinDice3D) window.GenshinDice3D.enqueueRoll(evt);
+          } catch (_) {}
         }
       });
+      if (window.GenshinDice3D) {
+        window.GenshinDice3D.connectDiscordBridge(BRIDGE_URL, null, null);
+      }
       let lastRaw = safeStorage.get(LIVE_KEY) || '';
       setInterval(() => {
         const raw = safeStorage.get(LIVE_KEY) || '';
@@ -1972,33 +2018,103 @@
       document.getElementById('taint-reset').onclick = () => { taintEl.value = 0; updateTaint(); };
 
       const renderLog = () => { document.getElementById('roll-log').innerHTML = logs.length ? logs.join('<br>') : '<span class="muted">กดปุ่มด้านบนเพื่อทอยเต๋า...</span>'; };
-      const pushLog = h => { logs.unshift(h); if(logs.length>6) logs.pop(); renderLog(); };
+      const pushLog = h => { logs.unshift(h); if(logs.length>8) logs.pop(); renderLog(); };
       document.getElementById('btn-clear-log').onclick = () => { logs.length = 0; renderLog(); };
-      window.quickRoll = expr => {
-        const r = n => Math.floor(Math.random()*n)+1;
-        if (expr==='2d20kh1'){ const a=r(20),b=r(20); pushLog(`🎲 Adv → [${a}, ${b}] = <strong>${Math.max(a,b)}</strong>`); return; }
-        if (expr==='2d20kl1'){ const a=r(20),b=r(20); pushLog(`🎲 Dis → [${a}, ${b}] = <strong>${Math.min(a,b)}</strong>`); return; }
-        const m = expr.match(/^(\d+)d(\d+)([+-]\d+)?$/); if(!m) return;
-        const rs = Array.from({length:+m[1]},()=>r(+m[2])), mod = m[3]?+m[3]:0, tot = rs.reduce((a,b)=>a+b,0)+mod;
-        pushLog(`🎲 ${expr} → [${rs.join(', ')}]${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''} = <strong>${tot}</strong>`);
-      };
-      window.rollMistEncounter = () => { const v = Math.floor(Math.random()*8)+1; pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`); };
-      window.miniRoll = expr => {
-        const out = document.getElementById('mini-roll-out');
-        const r = n => Math.floor(Math.random()*n)+1;
-        if (expr === 'mist') {
-          const v = r(8);
-          out.innerHTML = `<strong style="color:var(--gold)">หมอก ${v}:</strong> ${MIST_TABLE[v-1].split('—')[0]}`;
-          pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`);
-          return;
+
+      function relayDiceToPlayers(evt) {
+        if (!evt || evt.is_secret) return;
+        const msg = { type: 'VTT_DICE_3D', event: evt };
+        if (playerWin && !playerWin.closed) {
+          try { playerWin.postMessage(msg, '*'); } catch (_) {}
         }
-        if (expr === '2d20kh1') { const a=r(20),b=r(20); out.innerHTML = `Adv [${a},${b}] = <strong style="color:var(--gold)">${Math.max(a,b)}</strong>`; quickRoll(expr); return; }
-        if (expr === '2d20kl1') { const a=r(20),b=r(20); out.innerHTML = `Dis [${a},${b}] = <strong style="color:var(--gold)">${Math.min(a,b)}</strong>`; quickRoll(expr); return; }
-        const m = expr.match(/^(\d+)d(\d+)$/); if (!m) return;
-        const rs = Array.from({length:+m[1]},()=>r(+m[2])), tot = rs.reduce((a,b)=>a+b,0);
-        out.innerHTML = `${expr} → <strong style="color:var(--gold)">${tot}</strong>`;
-        pushLog(`🎲 ${expr} → [${rs.join(', ')}] = <strong>${tot}</strong>`);
+        if (vttChan) {
+          try { vttChan.postMessage(msg); } catch (_) {}
+        }
+        safeStorage.set(DICE_EVENT_KEY, JSON.stringify(evt));
+      }
+
+      function logRollEvent(evt) {
+        const faces = (evt.dice || []).map(d => d.kept === false ? `<s>${d.value}</s>` : d.value).join(', ');
+        const mod = evt.modifier ? (evt.modifier > 0 ? ' + ' + evt.modifier : ' - ' + Math.abs(evt.modifier)) : '';
+        const crit = evt.is_crit ? ' 🌟NAT 20!' : (evt.is_fumble ? ' 💀NAT 1!' : '');
+        const who = evt.roller_name || 'DM';
+        const badge = (window.GenshinDice3D && window.GenshinDice3D.THEMES[evt.color_theme])
+          ? window.GenshinDice3D.THEMES[evt.color_theme].name.split(' ')[0] : '🎲';
+        pushLog(`${badge} <strong>${who}</strong> (${evt.expression}) → [${faces}]${mod} = <strong>${evt.total}</strong>${crit}`);
+        const miniOut = document.getElementById('mini-roll-out');
+        if (miniOut) miniOut.innerHTML = `${badge} ${who}: <strong style="color:var(--gold)">${evt.total}</strong>`;
+      }
+
+      function getSelectedDiceProfile() {
+        const sel = document.getElementById('d3d-theme');
+        const parts = (sel ? sel.value : 'obsidian|DM').split('|');
+        return { color_theme: parts[0] || 'obsidian', roller_name: parts[1] || 'DM', char_class: parts[2] || '' };
+      }
+
+      function trigger3DRoll(expr, extra = {}) {
+        const shareChk = document.getElementById('chk-dice-share');
+        const isSecret = extra.is_secret !== undefined ? extra.is_secret : (shareChk ? !shareChk.checked : false);
+        const prof = getSelectedDiceProfile();
+        if (window.GenshinDice3D) {
+          const evt = window.GenshinDice3D.rollLocalExpression(expr, {
+            roller_name: extra.roller_name || prof.roller_name,
+            char_class: extra.char_class !== undefined ? extra.char_class : prof.char_class,
+            color_theme: extra.color_theme || prof.color_theme,
+            reason: extra.reason || '',
+            source: 'vtt',
+            is_secret: isSecret,
+          });
+          window.GenshinDice3D.enqueueRoll(evt);
+          logRollEvent(evt);
+          if (!isSecret) relayDiceToPlayers(evt);
+          return evt;
+        }
+        return null;
+      }
+
+      window.quickRoll = expr => trigger3DRoll(expr);
+      window.rollMistEncounter = () => {
+        const evt = trigger3DRoll('1d8', { color_theme: 'amethyst', roller_name: 'หมอกเถ้าอาเอเธลวาร์น', char_class: '', reason: 'สุ่มเหตุการณ์ในหมอก (1d8)' });
+        const v = evt ? evt.total : (Math.floor(Math.random()*8)+1);
+        pushLog(`☁️ เหตุการณ์หมอก (${v}): ${MIST_TABLE[v-1]}`);
+        const miniOut = document.getElementById('mini-roll-out');
+        if (miniOut) miniOut.innerHTML = `<strong style="color:var(--gold)">หมอก ${v}:</strong> ${MIST_TABLE[v-1].split('—')[0]}`;
       };
+      window.miniRoll = expr => {
+        if (expr === 'mist') { window.rollMistEncounter(); return; }
+        trigger3DRoll(expr);
+      };
+
+      const customBtn = document.getElementById('btn-d3d-custom');
+      if (customBtn) {
+        customBtn.onclick = () => {
+          const cnt = Number(document.getElementById('d3d-count').value) || 1;
+          const sides = Number(document.getElementById('d3d-sides').value) || 20;
+          const mod = Number(document.getElementById('d3d-mod').value) || 0;
+          const modStr = mod > 0 ? `+${mod}` : (mod < 0 ? `${mod}` : '');
+          trigger3DRoll(`${cnt}d${sides}${modStr}`);
+        };
+      }
+
+      // Connect Live Discord /roll SSE Bridge (auto-reconnects silently when run.bat is running)
+      if (window.GenshinDice3D) {
+        window.GenshinDice3D.connectDiscordBridge(
+          BRIDGE_URL,
+          evt => {
+            logRollEvent(evt);
+            relayDiceToPlayers(evt);
+          },
+          status => {
+            const pill = document.getElementById('discord-bridge-pill');
+            if (!pill) return;
+            if (status === 'online') {
+              pill.innerHTML = '<span style="color:#4ade80;font-weight:700">🟢 Discord สด</span>';
+            } else {
+              pill.innerHTML = '⚪ Discord ออฟไลน์';
+            }
+          }
+        );
+      }
 
       function renderHeroes() {
         document.getElementById('heroes-grid').innerHTML = HEROES.map(h => {

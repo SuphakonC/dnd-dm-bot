@@ -22,8 +22,9 @@ from .database import (
     race_base_speed,
     time_of_day_phase,
 )
-from .dice import roll_dice
+from .dice import DiceRollResult, roll_dice
 from .dm_engine import DMTurnResult, GeminiDMEngine
+from .vtt_bridge import DICE_THEME_LABELS, VTTBridgeServer, build_roll_event, resolve_dice_theme
 
 logger = logging.getLogger(__name__)
 
@@ -707,9 +708,51 @@ class DnDDMBot(discord.Client):
             max_recent_messages=config.max_recent_messages,
         )
         self._channel_locks: dict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
+        project_root = config.content_dir.resolve().parent
+        self.vtt_bridge = VTTBridgeServer(project_root=project_root, port=config.vtt_bridge_port)
         self._register_commands()
 
+    def _broadcast_vtt_roll(
+        self,
+        interaction: discord.Interaction,
+        result: DiceRollResult,
+        *,
+        reason: str = "",
+        explicit_color: str = "",
+        is_secret: bool = False,
+    ) -> dict:
+        channel_id = interaction.channel_id or 0
+        char = self.db.get_character_by_player(channel_id, interaction.user.id)
+        speaker = char.name if char else interaction.user.display_name
+        char_class = char.char_class if char else ""
+        is_dm_user = self._is_dm(interaction)
+        theme = resolve_dice_theme(
+            char_class=char_class,
+            user_id=interaction.user.id,
+            is_dm=(is_dm_user and not char),
+            explicit_theme=explicit_color,
+        )
+        event = build_roll_event(
+            result,
+            roller_name=speaker,
+            discord_user=interaction.user.display_name,
+            char_class=char_class,
+            color_theme=theme,
+            reason=reason,
+            source="discord",
+            is_secret=is_secret,
+        )
+        self.vtt_bridge.broadcast_roll(event)
+        return event
+
     async def setup_hook(self) -> None:
+        if self.config.vtt_bridge_port > 0:
+            try:
+                await self.vtt_bridge.start()
+                logger.info("🌐 VTT Live 3D Dice Bridge พร้อมใช้งานที่ %s", self.vtt_bridge.url)
+            except OSError as exc:
+                logger.warning("ไม่สามารถเปิด VTT Bridge บนพอร์ต %s ได้: %s", self.config.vtt_bridge_port, exc)
+
         if self.config.discord_guild_id:
             guild = discord.Object(id=self.config.discord_guild_id)
             self.tree.copy_global_to(guild=guild)
@@ -718,6 +761,10 @@ class DnDDMBot(discord.Client):
         else:
             await self.tree.sync()
             logger.info("Synced slash commands globally")
+
+    async def close(self) -> None:
+        await self.vtt_bridge.stop()
+        await super().close()
 
     async def on_ready(self) -> None:
         logger.info("Logged in as %s (ID: %s)", self.user, self.user.id if self.user else "?")
@@ -1999,6 +2046,7 @@ class DnDDMBot(discord.Client):
             else:
                 roll_res = roll_dice("2d4+2")
                 updated, old_hp, new_hp = self.db.update_character_hp(interaction.channel_id, char.name, roll_res.total)
+                self._broadcast_vtt_roll(interaction, roll_res, reason=f"ดื่ม {item}")
                 await interaction.response.send_message(
                     f"🧪 **{updated.name}** ดื่ม `{item}`! ทอย {roll_res.format_short()}\n"
                     f"• ❤️ HP: `{old_hp}` → **`{new_hp}/{updated.effective_max_hp}`**"
@@ -2496,17 +2544,33 @@ class DnDDMBot(discord.Client):
                 )
             await interaction.response.send_message(embed=embed)
 
-        @self.tree.command(name="roll", description="ทอยลูกเต๋า D&D เช่น 1d20+5, 2d20kh1, 4d6dl1")
+        @self.tree.command(name="roll", description="ทอยลูกเต๋า D&D 3 มิติ (ซิงก์ขึ้นเว็บ VTT อัตโนมัติ) เช่น 1d20+5, 2d20kh1")
         @app_commands.describe(
             expression="สูตรลูกเต๋า เช่น 1d20+3, adv, dis, 2d6+2",
             reason="เหตุผลการทอย (ไม่บังคับ)",
+            color="สีลูกเต๋าคริสตัล 3 มิติบนเว็บ (ปล่อยว่าง = แยกสีตามอาชีพ/ผู้เล่นอัตโนมัติ)",
         )
-        async def roll_cmd(interaction: discord.Interaction, expression: str, reason: str = "") -> None:
+        @app_commands.choices(
+            color=[
+                app_commands.Choice(name=label, value=key)
+                for key, label in DICE_THEME_LABELS.items()
+            ]
+        )
+        async def roll_cmd(
+            interaction: discord.Interaction,
+            expression: str,
+            reason: str = "",
+            color: str = "",
+        ) -> None:
             try:
                 result = roll_dice(expression)
             except ValueError as exc:
                 await interaction.response.send_message(f"⚠️ {exc}", ephemeral=True)
                 return
-            speaker = self._resolve_speaker_name(interaction.channel_id or 0, interaction.user)
+            event = self._broadcast_vtt_roll(interaction, result, reason=reason, explicit_color=color)
+            speaker = event["roller_name"]
             suffix = f" ({reason})" if reason else ""
-            await interaction.response.send_message(f"🎲 **{speaker}** ทอยเต๋า{suffix}: {result.format_short()}")
+            vtt_badge = f" • {event['color_label']}"
+            await interaction.response.send_message(
+                f"🎲 **{speaker}** ทอยเต๋า{suffix}: {result.format_short()}{vtt_badge}"
+            )

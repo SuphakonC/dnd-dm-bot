@@ -18,6 +18,7 @@ class BotConfig:
     database_path: Path = Path("data/dnd_bot.db")
     content_dir: Path = Path("content")
     max_recent_messages: int = 24
+    vtt_bridge_port: int = 8765
 
 
 def load_config(env_file: str | Path | None = None) -> BotConfig:
@@ -37,6 +38,9 @@ def load_config(env_file: str | Path | None = None) -> BotConfig:
     max_recent_raw = os.getenv("MAX_RECENT_MESSAGES", "24").strip()
     max_recent_messages = max(6, int(max_recent_raw)) if max_recent_raw.isdigit() else 24
 
+    vtt_port_raw = os.getenv("VTT_BRIDGE_PORT", "8765").strip()
+    vtt_bridge_port = int(vtt_port_raw) if vtt_port_raw.isdigit() else 8765
+
     return BotConfig(
         discord_token=discord_token,
         gemini_api_key=gemini_api_key,
@@ -45,4 +49,5 @@ def load_config(env_file: str | Path | None = None) -> BotConfig:
         database_path=database_path,
         content_dir=content_dir,
         max_recent_messages=max_recent_messages,
+        vtt_bridge_port=vtt_bridge_port,
     )
