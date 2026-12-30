@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>สุริยันดับใต้หุบผาคริสตัล — Interactive VTT &amp; DM Hub v3</title>
+  <title>สุริยันดับใต้หุบผาคริสตัล — Interactive VTT &amp; DM Hub v4</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -16,6 +16,16 @@
       --danger: #ef4444;
       --ok: #22c55e;
       --purple: #a855f7;
+    }
+    body.light-mode {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --card-inner: #eef2f7;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --gold: #ca8a04;
+      --danger: #dc2626;
     }
     * { box-sizing: border-box; }
     body {
@@ -191,6 +201,7 @@
         <span id="hdr-time" class="pill">วันที่ 1 • 20:00 น.</span>
         <span id="hdr-clock" class="pill">Eclipse 0/10</span>
         <span id="hdr-lantern" class="pill">ตะเกียง 6 ชม.</span>
+        <button id="btn-theme-toggle" class="mini">☀️ โหมดสว่าง</button>
         <button id="btn-reset-all" class="danger">🔄 รีเซ็ตทั้งหมด</button>
       </div>
     </header>
@@ -1795,6 +1806,14 @@
         const h = document.getElementById('dm-secret-content').classList.toggle('hidden');
         e.target.textContent = h ? '🔓 เปิดดูโพย DM (มีสปอยล์)' : '🔒 ซ่อนโพย DM';
       };
+
+      const applyWebTheme = (mode) => {
+        document.body.classList.toggle('light-mode', mode === 'light');
+        document.getElementById('btn-theme-toggle').textContent = mode === 'light' ? '🌙 โหมดมืด' : '☀️ โหมดสว่าง';
+        localStorage.setItem('aethel_varn_web_theme', mode);
+      };
+      applyWebTheme(localStorage.getItem('aethel_varn_web_theme') || 'dark');
+      document.getElementById('btn-theme-toggle').onclick = () => applyWebTheme(document.body.classList.contains('light-mode') ? 'dark' : 'light');
 
       renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
     }
