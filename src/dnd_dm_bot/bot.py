@@ -722,10 +722,10 @@ class DnDDMBot(discord.Client):
         is_secret: bool = False,
     ) -> dict:
         channel_id = interaction.channel_id or 0
-        char = self.db.get_character_by_player(channel_id, interaction.user.id)
+        char = self.db.get_character_by_user(channel_id, interaction.user.id)
         speaker = char.name if char else interaction.user.display_name
         char_class = char.char_class if char else ""
-        is_dm_user = self._is_dm(interaction)
+        is_dm_user = is_dm_or_admin(interaction)
         theme = resolve_dice_theme(
             char_class=char_class,
             user_id=interaction.user.id,

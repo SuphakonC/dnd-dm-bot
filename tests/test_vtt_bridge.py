@@ -71,3 +71,27 @@ def test_vtt_bridge_broadcast_delivers_to_subscribers(tmp_path: Path):
     assert q1.get_nowait()["id"] == evt["id"]
     assert q2.get_nowait()["color_theme"] == "amethyst"
     assert len(bridge._recent) == 1
+
+
+def test_bot_broadcast_vtt_roll_resolves_user_and_character(tmp_path: Path):
+    from types import SimpleNamespace
+    from dnd_dm_bot.bot import DnDDMBot
+    from dnd_dm_bot.config import BotConfig
+
+    cfg = BotConfig(
+        discord_token="dummy",
+        gemini_api_key="dummy",
+        database_path=tmp_path / "test.db",
+        content_dir=Path(r"C:\Users\LOQ\.gemini\antigravity\scratch\dnd-dm-bot\content"),
+        vtt_bridge_port=0,
+    )
+    bot = DnDDMBot(cfg, enable_message_content=False)
+    fake_user = SimpleNamespace(id=999111, display_name="PeteTest")
+    fake_interaction = SimpleNamespace(channel_id=12345, user=fake_user)
+    res = roll_dice("1d20+4", rng=random.Random(9))
+
+    evt = bot._broadcast_vtt_roll(fake_interaction, res, reason="ทดสอบ")
+    assert evt["roller_name"] == "PeteTest"
+    assert evt["total"] == res.total
+    assert evt["color_theme"] in DICE_THEME_LABELS
+    assert len(bot.vtt_bridge._recent) == 1
