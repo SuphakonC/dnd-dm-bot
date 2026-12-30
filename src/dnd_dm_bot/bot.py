@@ -2004,16 +2004,24 @@ class DnDDMBot(discord.Client):
                     f"• ❤️ HP: `{old_hp}` → **`{new_hp}/{updated.effective_max_hp}`**"
                 )
 
-        @self.tree.command(name="map", description="แสดงแผนที่ภาพครบทั้ง 7 ใบ (ภูมิภาค, เมืองหลวง และ Battlemap กริดพิกัด Act I-IV)")
+        @self.tree.command(name="map", description="แสดงแผนที่ภาพครบทั้ง 15 ใบ (ภูมิภาค, เมืองหลวง และดันเจี้ยน Act I-IV)")
         @app_commands.describe(name="เลือกแผนที่ที่ต้องการดู")
         @app_commands.choices(
             name=[
                 app_commands.Choice(name="🗺️ หุบเขาอาเอเธลวาร์น (Regional Map)", value="regional"),
                 app_commands.Choice(name="🏰 นครากระจกเงา (Mirrorgate City)", value="mirrorgate"),
-                app_commands.Choice(name="⚱️ Act I: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)", value="reliquary"),
-                app_commands.Choice(name="🗝️ Act I: สุสานใต้โบสถ์แสงจาง (เปิดห้องลับ R4!)", value="reliquary_r4"),
-                app_commands.Choice(name="⛏️ Act II: เหมืองเหล็กเก่า [G] (Battlemap)", value="iron_mine"),
-                app_commands.Choice(name="🔭 Act III: หอสังเกตการณ์ดาวตก [D] (ปริศนากระจก)", value="astral_vault"),
+                app_commands.Choice(name="🏘️ Act I: หมู่บ้านด่านโคมดับ [C] (เปิดฉาก)", value="wick_end"),
+                app_commands.Choice(name="⚱️ Act I (ชั้นบน 24x18): สุสานใต้โบสถ์ R1-R6", value="reliquary_upper"),
+                app_commands.Choice(name="🪞 Act I (ชั้นล่าง 24x18): ชั้นใต้ดินกระจกเงา R7-R11", value="reliquary_lower"),
+                app_commands.Choice(name="⚱️ Act I (แบบย่อ): สุสานใต้โบสถ์ (ซ่อนห้องลับ)", value="reliquary"),
+                app_commands.Choice(name="🗝️ Act I (แบบย่อ): สุสานใต้โบสถ์ (เปิด R4!)", value="reliquary_r4"),
+                app_commands.Choice(name="🔥 Act II (สาย 2A): โรงหลอม & สกัดน้ำมัน [6]", value="forge_oil"),
+                app_commands.Choice(name="⛏️ Act II (สาย 2B ชั้นบน): เหมืองเหล็กเก่า M1-M4", value="iron_mine"),
+                app_commands.Choice(name="⛏️ Act II (สาย 2B ชั้นลึก): อุโมงค์เหมือง M5-M9", value="iron_mine_deep"),
+                app_commands.Choice(name="📚 Act II (สาย 2C): หอสมุดกระจกชั้นใต้ดิน [4]", value="glass_archive"),
+                app_commands.Choice(name="🌉 Act III: ป่าหุบผาเพลิง & สะพานขาด [F]", value="ash_cleft_bridge"),
+                app_commands.Choice(name="🔭 Act III (ชั้นล่าง): หอสังเกตการณ์ดาวตก (กระจก)", value="astral_vault"),
+                app_commands.Choice(name="🌌 Act III (ชั้นบน): หอโดมดารา & สะพานกระจก A1-A5", value="astral_vault_upper"),
                 app_commands.Choice(name="👑 Act IV: ยอดหอคอยศิลาขาว [A] (ลานบอสใหญ่)", value="ivory_spire"),
             ]
         )

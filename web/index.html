@@ -119,6 +119,22 @@
       background: rgba(234, 179, 8, 0.16); border-radius: 4px;
       pointer-events: none; z-index: 55;
     }
+    .map-viewport {
+      position: relative; overflow: hidden; border-radius: 10px;
+      border: 1px solid var(--border); background: #07090e; touch-action: none;
+    }
+    .map-viewport.panning { cursor: grab; }
+    .map-viewport.panning:active { cursor: grabbing; }
+    .map-stage {
+      position: relative; border-radius: 0; overflow: hidden;
+      border: none; user-select: none; touch-action: none; background: #090b10;
+      transform-origin: 0 0; will-change: transform;
+    }
+    .ruler-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 58; pointer-events: none;
+    }
+    .ruler-canvas.active { pointer-events: auto; cursor: crosshair; }
 
     .init-item {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -153,10 +169,12 @@
       </div>
     </header>
     <div style="display:flex;justify-content:center">
-      <div id="pv-stage" class="map-stage" style="width:100%;max-width:1360px">
-        <img id="pv-image" src="" alt="Map" />
-        <div id="pv-tokens" class="token-layer"></div>
-        <canvas id="pv-fog" class="fog-canvas" width="640" height="480"></canvas>
+      <div id="pv-viewport" class="map-viewport" style="width:100%;max-width:1360px">
+        <div id="pv-stage" class="map-stage">
+          <img id="pv-image" src="" alt="Map" />
+          <div id="pv-tokens" class="token-layer"></div>
+          <canvas id="pv-fog" class="fog-canvas" width="640" height="480"></canvas>
+        </div>
       </div>
     </div>
     <div id="pv-trap-alert" class="card hidden" style="border-color:var(--danger);background:rgba(127,29,29,0.92);color:#fef2f2;text-align:center;font-weight:700;font-size:15px"></div>
@@ -167,7 +185,7 @@
     <header class="card row between hide-in-stream">
       <div>
         <div style="font-size:17px;font-weight:800">🐉 สุริยันดับใต้หุบผาคริสตัล — The Shattered Sun of Aethel-Varn</div>
-        <div class="muted">VTT Board v3 • ถาดหมากพับเก็บกันสปอยล์ • หมอกบังแผนที่ (Fog of War) • ลำดับเทิร์น • ซิงก์หน้าต่างผู้เล่นสด</div>
+        <div class="muted">VTT Board v4 • 15 แผนที่ (ดันเจี้ยน 2 ชั้น + ซูม/เลื่อนจอ + ไม้บรรทัดฟุต) • ถาดหมากพับเก็บ • หมอกบังแผนที่ • ลำดับเทิร์น • ซิงก์หน้าต่างผู้เล่นสด</div>
       </div>
       <div class="row">
         <span id="hdr-time" class="pill">วันที่ 1 • 20:00 น.</span>
@@ -179,7 +197,7 @@
 
     <nav class="row between hide-in-stream">
       <div class="row">
-        <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่ &amp; หมาก VTT (7 ใบ)</button>
+        <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่ &amp; หมาก VTT (15 ใบ)</button>
         <button data-tab="trackers" class="tab-btn">🌑 ตัวคุมระบบ &amp; ทอยเต๋า</button>
         <button data-tab="heroes" class="tab-btn">🛡️ ผู้เล่น 7 สาย</button>
         <button data-tab="monsters" class="tab-btn">👹 มอนสเตอร์ &amp; บอส</button>
@@ -192,12 +210,50 @@
 
     <!-- TAB 1: MAPS & VISUAL VTT -->
     <section id="tab-maps" class="tab-panel card" style="display:flex;flex-direction:column;gap:10px">
-      <!-- Top Row: Map Selector + Stream/Preview Controls -->
-      <div class="row between">
+      <!-- Top Row: Act Filter + Map Selector + Stream/Preview Controls -->
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div class="row between">
+          <div class="row" id="map-act-filter"></div>
+          <div class="row">
+            <button data-drawer="upload" class="drawer-btn mini">➕ ใส่แมพเอง</button>
+            <button id="btn-player-preview" title="ดูมุมมองผู้เล่น (หมอกทึบ + ซ่อนหมากลับ)">👁️ มุมผู้เล่น</button>
+            <button id="btn-stream-mode" title="ซ่อนหัวเว็บและแถบข้างเพื่อให้แผนที่เต็มจอ">🖥️ โหมดสตรีมเต็มจอ</button>
+          </div>
+        </div>
         <div class="row" id="map-selector"></div>
+      </div>
+
+      <!-- Zoom, Pan & 5-ft Distance Ruler Bar -->
+      <div class="row between" style="border-top:1px solid var(--border);padding-top:8px">
         <div class="row">
-          <button id="btn-player-preview" title="ดูมุมมองผู้เล่น (หมอกทึบ + ซ่อนหมากลับ)">👁️ มุมผู้เล่น</button>
-          <button id="btn-stream-mode" title="ซ่อนหัวเว็บและแถบข้างเพื่อให้แผนที่เต็มจอ">🖥️ โหมดสตรีมเต็มจอ</button>
+          <span class="muted" style="font-weight:700">🔍 มุมกล้อง:</span>
+          <button id="btn-zoom-out" class="mini" title="ซูมออก">➖</button>
+          <strong id="zoom-label" style="min-width:44px;text-align:center;font-size:12px">100%</strong>
+          <button id="btn-zoom-in" class="mini" title="ซูมเข้า">➕</button>
+          <button id="btn-zoom-reset" class="mini">🎯 พอดีจอ</button>
+          <button id="btn-pan-mode" class="mini" title="ลากเลื่อนดูส่วนต่างๆ ของแมพ (หรือกด Alt+ลาก / ล้อเมาส์ซูม)">✋ เลื่อนจอ</button>
+          <button id="btn-ruler-mode" class="mini" title="ลากวัดระยะทางเป็นฟุต (1 ช่อง = 5 ฟุต)">📏 วัดระยะ (ฟุต)</button>
+          <label class="row muted" style="gap:4px;cursor:pointer;margin-left:4px">
+            <input id="chk-sync-zoom" type="checkbox" /> 🔗 ซิงก์ซูมไปจอผู้เล่น
+          </label>
+        </div>
+        <span id="ruler-readout" class="pill accent hidden"></span>
+      </div>
+
+      <!-- DRAWER: CUSTOM MAP UPLOAD -->
+      <div id="drawer-upload" class="drawer-box hidden">
+        <div class="row between">
+          <strong>📂 เพิ่มแผนที่เองจากเครื่อง (รองรับ JPG / PNG / WebP เช่นจาก Inkarnate / Dungeondraft)</strong>
+          <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
+        </div>
+        <div class="row">
+          <input id="up-map-file" type="file" accept="image/*" style="font-size:12px" />
+          <input id="up-map-name" type="text" placeholder="ชื่อแผนที่ เช่น ดันเจี้ยนลับ..." style="width:190px" />
+          <span class="muted">กริด:</span>
+          <input id="up-map-cols" type="number" value="24" min="4" max="80" style="width:62px" title="จำนวนช่องแนวนอน" />
+          <span class="muted">×</span>
+          <input id="up-map-rows" type="number" value="18" min="4" max="80" style="width:62px" title="จำนวนช่องแนวตั้ง" />
+          <button id="btn-add-custom-map" class="mini primary">✅ เพิ่มและเปิดแมพนี้</button>
         </div>
       </div>
 
@@ -381,11 +437,14 @@
 
       <!-- MAP STAGE + LEGEND -->
       <div class="map-layout">
-        <div id="map-stage" class="map-stage">
-          <img id="map-image" src="" alt="Map" />
-          <div id="token-layer" class="token-layer"></div>
-          <canvas id="fog-canvas" class="fog-canvas" width="640" height="480"></canvas>
-          <div id="marquee-box" class="marquee-box hidden"></div>
+        <div id="map-viewport" class="map-viewport">
+          <div id="map-stage" class="map-stage">
+            <img id="map-image" src="" alt="Map" />
+            <div id="token-layer" class="token-layer"></div>
+            <canvas id="fog-canvas" class="fog-canvas" width="640" height="480"></canvas>
+            <canvas id="ruler-canvas" class="ruler-canvas hidden" width="960" height="720"></canvas>
+            <div id="marquee-box" class="marquee-box hidden"></div>
+          </div>
         </div>
         <div class="hide-in-stream" style="display:flex;flex-direction:column;gap:10px">
           <div class="inner">
@@ -543,14 +602,32 @@
     const FOG_ALL_CLEAR = '0'.repeat(FOG_LEN);
 
     const MAPS = [
-      { id:'regional', label:'🗺️ ภูมิภาค Aethel-Varn', title:'แผนที่ภูมิภาค: หุบเขาอาเอเธลวาร์น', sub:'Pointcrawl Regional Map • 1 ขีด ≈ 1 วันเดินเท้า', img:'../assets/maps/regional_map.jpg', legend:['[A] Ivory Spire — หอคอยศิลาขาว (Act IV)','[B] Mirrorgate — เมืองหลวง Sanctuary (Act II)','[C] Wick-End — หมู่บ้านด่านโคมดับ (จุดเริ่ม Act I)','[D] Astral Vault — หอสังเกตการณ์ดาวตก (Act III)','[E] Ash Lake — ทะเลสาบเถ้า (สมุนไพรลด Taint)','[F] Ash-Cleft Wilds — ป่าหุบผาเพลิง','[G] Iron-Mine Ruins — เหมืองเหล็กเก่า (สาย 2B)','[H] Sunken Reliquary — สุสานใต้โบสถ์แสงจาง (Act I)'], encounter:[{presetId:'lan',x:35,y:62}] },
-      { id:'mirrorgate', label:'🏰 เมือง Mirrorgate', title:'เมืองหลวง: นครากระจกเงา', sub:'เมืองกำแพงหิน 3 ชั้น ศูนย์กลางการเมือง 3 ขั้วอำนาจ', img:'../assets/maps/mirrorgate_map.jpg', legend:['[1] Sun Temple','[2] Purification Well (ล้าง Ash-Taint)','[3] Lantern Guild Hall (โคริน)','[4] The Glass Archive (หอสมุดกระจก)','[5] Central Plaza','[6] Forge & Oil Works','[7] Warm Cinder Tavern','[8] Whisper Alley (ตรอกลับ Mirror-Bound)'], encounter:[{presetId:'arkas',x:50,y:24}] },
-      { id:'reliquary', label:'⚱️ Act I (ซ่อน R4)', title:'Act I Battlemap: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)', sub:'16×12 Grid (A–P / 1–12) • 1 ช่อง = 5 ฟุต', img:'../assets/maps/reliquary_battlemap.jpg', legend:['R1 (G2–J4): โถงรับรองร้าง','R2 (B4–D7): ปีกสุสานหิน (Skeleton×2, Ash-Husk×1)','R3 (M4–O7): คลังน้ำมันอำพัน','R5 (G7–J9): สระกระจก','R6 (E10–L12): ห้องพิธีบอส Act I (Kaelen + Shadow)'], encounter:[{presetId:'skeleton',x:20,y:42},{presetId:'skeleton',x:24,y:54},{presetId:'ash_husk',x:18,y:58},{presetId:'kaelen',x:50,y:84},{presetId:'shadow',x:60,y:84}], traps:[{presetId:'trap_secret',x:27,y:46,note:'ประตูลับไป [R4] • Investigation DC 14 (พบ Sun-Touched Dagger +1)'},{presetId:'trap_fire',x:82,y:38,note:'[R3] สายเอ็นไฟคลังน้ำมัน • Perc DC 13 / ปลด SoH DC 12 (พลาด 1d6 Fire)'},{presetId:'trap_pit',x:52,y:66,note:'[R5] แผ่นหินแตกสระกระจก • Perc DC 13 / พลาด CON Save DC 11 (+1 Taint)'}] },
-      { id:'reliquary_r4', label:'🗝️ Act I (เปิด R4!)', title:'Act I Battlemap: สุสานฯ (เปิดห้องลับ R4)', sub:'เปิดเมื่อผ่าน Investigation DC 14', img:'../assets/maps/reliquary_r4_battlemap.jpg', legend:['R4 (F5–K6): ห้องฝังศพลับเปิดออกแล้ว!','J5–J6: Sun-Touched Dagger (+1)','K5: สมุดบันทึก "ศิลาสุริยันคือกรงขัง"'], encounter:[{presetId:'kaelen',x:50,y:85},{presetId:'shadow',x:58,y:85}], traps:[{presetId:'trap_fire',x:82,y:38,note:'[R3] สายเอ็นไฟคลังน้ำมัน • Perc DC 13 / ปลด SoH DC 12 (พลาด 1d6 Fire)'},{presetId:'trap_pit',x:52,y:66,note:'[R5] แผ่นหินแตกสระกระจก • Perc DC 13 / พลาด CON Save DC 11 (+1 Taint)'}] },
-      { id:'iron_mine', label:'⛏️ Act II เหมือง [G]', title:'Act II Battlemap: เหมืองเหล็กเก่า [G]', sub:'ภารกิจสาย 2B • 1 ช่อง = 5 ฟุต', img:'../assets/maps/iron_mine_battlemap.jpg', legend:['M1 (B5–D7): ปากทางเข้าเหมือง','M2 (E4–J10): โถงเสาค้ำไม้ 4 ต้น (เสี่ยงถล่ม!)','M3 (F1–I3): โพรงแร่ทองเหลือง','M4 (K4–O10): รอยแยกหมอกเถ้าแหล่งกำเนิด Undead'], encounter:[{presetId:'skeleton',x:46,y:44},{presetId:'skeleton',x:52,y:66},{presetId:'ash_husk',x:74,y:48},{presetId:'ash_husk',x:78,y:66},{presetId:'shadow',x:84,y:56}], traps:[{presetId:'trap_collapse',x:40,y:49,note:'[M2] เสาค้ำไม้ผุฝั่งซ้าย • โดนกระแทกถล่ม DEX DC 13 (2d6 Bludgeoning)'},{presetId:'trap_collapse',x:54,y:66,note:'[M2] เสาค้ำไม้ผุฝั่งขวา • โดนกระแทกถล่ม DEX DC 13 (2d6 Bludgeoning)'},{presetId:'trap_pit',x:80,y:56,note:'[M4] รอยแยกหมอกเถ้า • เข้าใกล้ไร้ตะเกียงทอย CON Save DC 10+T'}] },
-      { id:'astral_vault', label:'🔭 Act III กระจก [D]', title:'Act III Battlemap: หอสังเกตการณ์ดาวตก [D]', sub:'ปริศนา Mirror-Beam 3 กระจก & ลานสู้ Brass Sentinel', img:'../assets/maps/astral_vault_battlemap.jpg', legend:['H6–I7: Sun-Beam Shaft กลางห้อง','H2–I3: North Mirror','K6–L7: East Mirror (พันเถาวัลย์หิน)','H9–I10: South Mirror (เปื้อนเขม่าเถ้า)','B5–D7: West Seal & Prism Core','F4, K4, F9, K9: เสาหินกำบัง 4 ต้น'], encounter:[{presetId:'brass_sentinel',x:34,y:52},{presetId:'shadow',x:64,y:34}], traps:[{presetId:'trap_beam',x:51,y:52,note:'ลำแสงสะท้อนผิดมุม • ปะทุ 2d6 Radiant/Fire (DEX Save DC 14 ลดครึ่ง)'},{presetId:'trap_secret',x:22,y:52,note:'ประตูผนึก Prism Core • เปิดเมื่อสะท้อนกระจก เหนือ→ออก→ใต้→ตก'}] },
-      { id:'ivory_spire', label:'👑 Act IV บอส [A]', title:'Act IV Final Boss Arena: ยอดหอคอยศิลาขาว [A]', sub:'ลานสู้ Arkas & Echo of Vael\'Kor • 1 ช่อง = 5 ฟุต', img:'../assets/maps/ivory_spire_battlemap.jpg', legend:['G5–J8: แท่นศิลาสุริยันกลางลาน (AC 14, HP 60)','F4, K4, F9, K9: เสาไฟสุริยัน 4 ต้น (จุดอ่อน Radiant!)','D3, L3, D10, L10: เศษกระจกเกิด Shadow Clone','H11–I12: บันไดทางขึ้นยอดหอคอย'], encounter:[{presetId:'arkas',x:50,y:40},{presetId:'vaelkor',x:50,y:56},{presetId:'shadow',x:25,y:26},{presetId:'shadow',x:75,y:26}], traps:[{presetId:'trap_beam',x:25,y:26,note:'เศษกระจกมุมซ้าย • Lair Action Init 20 เรียก Shadow Clone (HP 1)'},{presetId:'trap_beam',x:75,y:26,note:'เศษกระจกมุมขวา • Lair Action Init 20 เรียก Shadow Clone (HP 1)'},{presetId:'trap_pit',x:50,y:86,note:'ขอบเหวหมอกเถ้า • โดนผลักตกเหว DEX Save DC 13 เกาะขอบ'}] }
+      { id:'regional', act:'world', cols:16, rows:12, unit:'day', label:'🗺️ ภูมิภาค', title:'แผนที่ภูมิภาค: หุบเขาอาเอเธลวาร์น', sub:'Pointcrawl Regional Map • 1 ขีด ≈ 1 วันเดินเท้า', img:'../assets/maps/regional_map.jpg', legend:['[A] Ivory Spire — หอคอยศิลาขาว (Act IV)','[B] Mirrorgate — เมืองหลวง Sanctuary (Act II)','[C] Wick-End — หมู่บ้านด่านโคมดับ (จุดเริ่ม Act I)','[D] Astral Vault — หอสังเกตการณ์ดาวตก (Act III)','[E] Ash Lake — ทะเลสาบเถ้า (สมุนไพรลด Taint)','[F] Ash-Cleft Wilds — ป่าหุบผาเพลิง','[G] Iron-Mine Ruins — เหมืองเหล็กเก่า (สาย 2B)','[H] Sunken Reliquary — สุสานใต้โบสถ์แสงจาง (Act I)'], encounter:[{presetId:'lan',x:35,y:62}] },
+      { id:'mirrorgate', act:'world', cols:24, rows:18, unit:'ft', label:'🏰 เมือง Mirrorgate', title:'เมืองหลวง: นครากระจกเงา', sub:'เมืองกำแพงหิน 3 ชั้น ศูนย์กลางการเมือง 3 ขั้วอำนาจ', img:'../assets/maps/mirrorgate_map.jpg', legend:['[1] Sun Temple','[2] Purification Well (ล้าง Ash-Taint)','[3] Lantern Guild Hall (โคริน)','[4] The Glass Archive (หอสมุดกระจก)','[5] Central Plaza','[6] Forge & Oil Works','[7] Warm Cinder Tavern','[8] Whisper Alley (ตรอกลับ Mirror-Bound)'], encounter:[{presetId:'arkas',x:50,y:24}] },
+      { id:'wick_end', act:'act1', cols:24, rows:18, unit:'ft', label:'🏘️ ด่านโคมดับ [C]', title:'Act I เปิดฉาก: จัตุรัสหมู่บ้านด่านโคมดับ [C]', sub:'24×18 Grid (120×90 ฟุต) • คืนที่ตะเกียงกลางหมู่บ้านดับลง', img:'../assets/maps/wick_end_battlemap.jpg', legend:['กลางลาน: แท่นตะเกียงยักษ์ที่เพิ่งถูกขโมยแกนศิลา','ซ้ายบน-กลาง: กระท่อมชาวบ้านและตรอกแกะรอยเท้า','ซ้ายล่าง: ศาลาผู้เฒ่ามาลิน (แสงเทียนอุ่น — ปลอดภัย)','ขวาสุด: ถนนออกตะวันออกและรั้วพังที่หมอกเถ้าเริ่มไหลเข้า'], encounter:[{presetId:'shadow',x:84,y:44},{presetId:'shadow',x:86,y:64}], traps:[{presetId:'trap_secret',x:49,y:49,note:'รอยน้ำมันและเศษผ้าคลุมหัวขโมย (Investigation/Survival DC 11 ชี้ไปสุสาน [H])'}] },
+      { id:'reliquary_upper', act:'act1', cols:24, rows:18, unit:'ft', label:'⚱️ สุสานชั้นบน R1–R6', title:'Act I ดันเจี้ยนขยาย (ชั้นบน): โถงสุสานเก่า R1–R6', sub:'24×18 Grid (120×90 ฟุต • 6 ห้อง) • ลงชั้นล่างได้ทางบันไดวน R6 หรือท่อลับ R4!', img:'../assets/maps/reliquary_upper_battlemap.jpg', legend:['[R1] บนกลาง: โถงรับรองร้าง รอยเท้าแยกซ้าย-ขวา','[R2] ซ้ายกลาง: ปีกสุสานหิน โลง 4 โลง + รอยร้าวประตูลับไป R4','[R3] ขวากลาง: คลังน้ำมันอำพัน 4 ขวด + กับดักสายเอ็นไฟ','[R4] กลางห้อง (ลับ!): โครงกระดูกอัศวิน, Sun-Touched Dagger (+1), สมุดบันทึก + ตะแกรงท่อลับลง [R9]!','[R5] ซ้ายล่าง: โถงหอระฆังพัง & แผ่นหินกับดัก','[R6] ขวาล่าง (Safe Room): ห้องสวดอุ่น พัก Short Rest ฟรี 1 ครั้ง + บันไดวนลงชั้นล่าง'], encounter:[{presetId:'skeleton',x:16,y:44},{presetId:'skeleton',x:22,y:58},{presetId:'ash_husk',x:14,y:56}], traps:[{presetId:'trap_secret',x:36,y:48,note:'[R2→R4] ประตูลับผนังหิน • Investigation DC 14 เปิดสู่ห้องสมบัติและท่อลับ R9'},{presetId:'trap_fire',x:78,y:60,note:'[R3] สายเอ็นไฟคลังน้ำมัน • Perc DC 13 / ปลด SoH DC 12 (พลาด 1d6 Fire)'},{presetId:'trap_pit',x:33,y:82,note:'[R5] แผ่นหินลั่นระฆัง • Perc DC 13 พลาดเสียงระฆังดังปลุกมอนเพิ่ม + 1d6'}] },
+      { id:'reliquary_lower', act:'act1', cols:24, rows:18, unit:'ft', label:'🪞 สุสานชั้นล่าง R7–R11', title:'Act I ดันเจี้ยนขยาย (ชั้นล่าง): ชั้นใต้ดินกระจกเงา R7–R11', sub:'24×18 Grid (120×90 ฟุต • 5 ห้อง + ทางอ้อม Rogue ตลบหลังบอส!)', img:'../assets/maps/reliquary_lower_battlemap.jpg', legend:['ขวาบน: บันไดวนลงมาจาก [R6]','[R7] บนกลาง: โถงสระกระจก 3 บาน & แผ่นหินแตก','[R8] ซ้ายกลาง: ห้องขังชาวบ้านด่านโคมดับ + ทางเดินอ้อมเข้าประตูซ้ายห้องบอส','[R9] ขวาสุด: ทางเดินท่อลับจาก [R4] อ้อมตลบหลังเข้าประตูขวาห้องบอส!','[R10] ขวากลาง: ห้องทำงานคาเอเลน (จดหมายส่วนตัวให้ Adv. เจรจา)','[R11] ล่างกลาง: โถงแกนศิลา (บอส Kaelen + Shadow, ทางเข้า 3 ด้าน)'], encounter:[{presetId:'shadow',x:16,y:46},{presetId:'kaelen',x:50,y:76},{presetId:'shadow',x:58,y:78}], traps:[{presetId:'trap_pit',x:49,y:25,note:'[R7] แผ่นหินแตกสระกระจก • Perc DC 13 / พลาด CON Save DC 11 (+1 Taint)'},{presetId:'trap_secret',x:92,y:24,note:'[R9] ตะแกรงท่อลับจาก R4 • สาย Rogue ลอบอ้อมตลบหลังห้องบอสได้!'},{presetId:'trap_secret',x:80,y:48,note:'[R10] จดหมายส่วนตัวคาเอเลน • อ่านแล้วได้ Advantage ทอย Persuasion DC 14'}] },
+      { id:'reliquary', act:'act1', cols:16, rows:12, unit:'ft', label:'⚱️ สุสานย่อ (ซ่อน R4)', title:'Act I แบบย่อ: สุสานใต้โบสถ์แสงจาง (ซ่อนห้องลับ)', sub:'16×12 Grid • เวอร์ชันดั้งเดิม 6 ห้อง', img:'../assets/maps/reliquary_battlemap.jpg', legend:['R1 (G2–J4): โถงรับรองร้าง','R2 (B4–D7): ปีกสุสานหิน','R3 (M4–O7): คลังน้ำมันอำพัน','R5 (G7–J9): สระกระจก','R6 (E10–L12): ห้องพิธีบอส Act I'], encounter:[{presetId:'skeleton',x:20,y:42},{presetId:'skeleton',x:24,y:54},{presetId:'ash_husk',x:18,y:58},{presetId:'kaelen',x:50,y:84},{presetId:'shadow',x:60,y:84}], traps:[{presetId:'trap_secret',x:27,y:46,note:'ประตูลับไป [R4] • Investigation DC 14'},{presetId:'trap_fire',x:82,y:38,note:'[R3] สายเอ็นไฟ • Perc DC 13 / SoH DC 12 (1d6 Fire)'},{presetId:'trap_pit',x:52,y:66,note:'[R5] แผ่นหินแตก • Perc DC 13 / CON DC 11 (+1 Taint)'}] },
+      { id:'reliquary_r4', act:'act1', cols:16, rows:12, unit:'ft', label:'🗝️ สุสานย่อ (เปิด R4)', title:'Act I แบบย่อ: สุสานฯ (เปิดห้องลับ R4)', sub:'16×12 Grid • เปิดเมื่อผ่าน Investigation DC 14', img:'../assets/maps/reliquary_r4_battlemap.jpg', legend:['R4 (F5–K6): ห้องฝังศพลับเปิดออกแล้ว!','J5–J6: Sun-Touched Dagger (+1)','K5: สมุดบันทึก "ศิลาสุริยันคือกรงขัง"'], encounter:[{presetId:'kaelen',x:50,y:85},{presetId:'shadow',x:58,y:85}], traps:[{presetId:'trap_fire',x:82,y:38,note:'[R3] สายเอ็นไฟ • Perc DC 13 / SoH DC 12'},{presetId:'trap_pit',x:52,y:66,note:'[R5] แผ่นหินแตก • CON Save DC 11 (+1 Taint)'}] },
+      { id:'forge_oil', act:'act2', cols:30, rows:22, unit:'ft', label:'🔥 โรงหลอมน้ำมัน [6]', title:'Act II สาย 2A: โรงหลอมและโรงสกัดน้ำมัน [6]', sub:'30×22 Grid (150×110 ฟุต) • เควสต์สหภาพโคมไฟ สืบน้ำมันปลอม', img:'../assets/maps/forge_oil_battlemap.jpg', legend:['ซ้ายบน: เตาหลอมไฟลุกและทั่งตีเหล็ก','กลางโรงงาน: บ่อกลั่นน้ำมันอำพัน 4 บ่อ & สะพาน Catwalk (ระวังน้ำมันติดไฟ!)','ซ้ายล่าง: ท่าขนเกวียนบรรทุกน้ำมัน','ขวา: ห้องสมุดบัญชีปลอม & ตรอกหนีลับหลังโรงงาน'], encounter:[{presetId:'skeleton',x:52,y:48},{presetId:'ash_husk',x:44,y:62},{presetId:'kaelen',x:80,y:44}], traps:[{presetId:'trap_fire',x:52,y:24,note:'บ่อน้ำมันอำพันเปิดฝา • โดนไฟระเบิดรัศมี 10 ฟุต (DEX DC 13, 2d6 Fire)'},{presetId:'trap_secret',x:80,y:42,note:'สมุดบัญชีปลอม • หลักฐานเจือจางน้ำมัน (Investigation DC 12)'}] },
+      { id:'iron_mine', act:'act2', cols:16, rows:12, unit:'ft', label:'⛏️ เหมืองชั้นบน M1–M4', title:'Act II สาย 2B (ชั้นบน): เหมืองเหล็กเก่า [G]', sub:'16×12 Grid • ปากทางเข้าและโถงเสาค้ำไม้ (ต่อลงชั้นลึก M5–M9)', img:'../assets/maps/iron_mine_battlemap.jpg', legend:['M1 (B5–D7): ปากทางเข้าเหมือง','M2 (E4–J10): โถงเสาค้ำไม้ 4 ต้น (เสี่ยงถล่ม!)','M3 (F1–I3): โพรงแร่ทองเหลือง','M4 (K4–O10): รอยแยกและปล่องลิฟต์ลงชั้นลึก'], encounter:[{presetId:'skeleton',x:46,y:44},{presetId:'skeleton',x:52,y:66},{presetId:'ash_husk',x:74,y:48}], traps:[{presetId:'trap_collapse',x:40,y:49,note:'[M2] เสาค้ำไม้ผุซ้าย • DEX DC 13 (2d6 Bludgeoning)'},{presetId:'trap_collapse',x:54,y:66,note:'[M2] เสาค้ำไม้ผุขวา • DEX DC 13 (2d6 Bludgeoning)'}] },
+      { id:'iron_mine_deep', act:'act2', cols:24, rows:18, unit:'ft', label:'🕳️ เหมืองชั้นลึก M5–M9', title:'Act II สาย 2B (ชั้นลึก): อุโมงค์เหมืองชั้นล่าง M5–M9', sub:'24×18 Grid (120×90 ฟุต • 5 ห้อง) • ฐานต้นตอรอยแยก Undead', img:'../assets/maps/iron_mine_deep_battlemap.jpg', legend:['[M5] ซ้าย: ชุมทางลิฟต์และรางรถแร่ 3 สาย','[M6] บนกลาง: บ่อน้ำใต้ดินและสะพานไม้ผุ (Acrobatics DC 12)','[M7] ซ้ายล่าง (Safe Room): ค่ายคนงานมีรั้วกั้น พัก Short Rest ได้','[M8] ขวาบน: ศาลเจ้าช่างหลอม & ทั่งแร่ทองเหลือง (+1 อาวุธชั่วคราว)','[M9] ขวาล่าง: โถงรอยแยกหมอกสีม่วงดำ (จุดทำพิธีปิดผนึก!)'], encounter:[{presetId:'skeleton',x:48,y:28},{presetId:'ash_husk',x:68,y:66},{presetId:'ash_husk',x:82,y:60},{presetId:'shadow',x:76,y:76}], traps:[{presetId:'trap_pit',x:48,y:32,note:'[M6] สะพานไม้ผุเหนือบ่อน้ำ • Acrobatics DC 12 พลาดตกน้ำ Difficult Terrain'},{presetId:'trap_collapse',x:28,y:76,note:'[M7] แนวรั้วไม้ค่ายคนงาน • ผลักกั้นมอนสเตอร์ได้ชั่วคราว'},{presetId:'trap_pit',x:76,y:68,note:'[M9] รอยแยกหมอกเถ้า • เข้าใกล้ 10 ฟุตไร้ตะเกียง CON Save DC 10+T'}] },
+      { id:'glass_archive', act:'act2', cols:24, rows:18, unit:'ft', label:'📚 หอสมุดกระจก [4]', title:'Act II สาย 2C (ลอบเร้น): หอสมุดกระจกชั้นใต้ดิน [4]', sub:'24×18 Grid (120×90 ฟุต) • หลบลำแสงปริซึมเข้าไปคัดลอกคัมภีร์ต้องห้าม', img:'../assets/maps/glass_archive_battlemap.jpg', legend:['ล่างกลาง: ประตูเหล็กทางเข้า','ซ้าย-ขวา: ชั้นหนังสือและทางเดินบริการแคบ (ซ่อนตัว Advantage!)','กลางห้อง: โคมปริซึมหมุนสาดลำแสงตรวจจับ 2 ลำ (Stealth DC 14)','บนกลาง: ห้องคัมภีร์ต้องห้ามหลังม่านพลังสีฟ้า (Arcana DC 14 / หาสวิตช์)'], encounter:[{presetId:'arkas',x:44,y:44},{presetId:'skeleton',x:22,y:30},{presetId:'skeleton',x:78,y:70}], traps:[{presetId:'trap_beam',x:50,y:50,note:'โคมปริซึมตรวจจับกลางห้อง • เดินตัดลำแสง Stealth DC 14 ไม่งั้นยามรู้ตัว!'},{presetId:'trap_beam',x:50,y:26,note:'ม่านพลังหน้าห้องคัมภีร์ • Dispel / Arcana DC 14 พลาดโดน 2d6 Force/Radiant'},{presetId:'trap_secret',x:50,y:16,note:'บันทึกคืนกระจกแตก • เป้าหมายเควสต์สาย 2C & หลักฐานโน้มน้าวอาร์คัส!'}] },
+      { id:'ash_cleft_bridge', act:'act3', cols:20, rows:15, unit:'ft', label:'🌉 สะพานขาดป่าหมอก [F]', title:'Act III การเดินทาง: ป่าหุบผาเพลิง & สะพานขาด [F]', sub:'20×15 Grid (100×75 ฟุต) • ฉากข้ามเหวหมอกเถ้าและซุ่มโจมตี', img:'../assets/maps/ash_cleft_bridge_battlemap.jpg', legend:['ซ้าย-ขวา: หน้าผาหินเถ้าและโคมบอกทาง','กลางเหว: หุบเหวหมอกสีม่วงและผลึกคริสตัล','สะพานกลาง: ช่องขาด 15 ฟุต มีแผ่นไม้ผุพาด (Athletics/Acrobatics DC 12)','ขวาบน (Safe Spot): ลานพักแรมข้างเสาศิลาสุริยันอุ่น (Short Rest ฟรี)'], encounter:[{presetId:'shadow',x:48,y:34},{presetId:'shadow',x:52,y:68},{presetId:'ash_husk',x:72,y:54}], traps:[{presetId:'trap_pit',x:50,y:50,note:'แผ่นไม้ผุกลางสะพานขาด • วิ่งข้ามหรือรับน้ำหนักเกิน 2 คน DEX Save DC 12 พลาดร่วง!'}] },
+      { id:'astral_vault', act:'act3', cols:16, rows:12, unit:'ft', label:'🔭 หอดาวตกชั้นล่าง [D]', title:'Act III (ชั้นล่าง): หอสังเกตการณ์ดาวตก — ปริศนากระจก', sub:'16×12 Grid • ปริศนา Mirror-Beam 3 กระจก (เปิดทางขึ้นชั้นบน A1–A5)', img:'../assets/maps/astral_vault_battlemap.jpg', legend:['H6–I7: Sun-Beam Shaft กลางห้อง','H2–I3: North Mirror → หมุนไปตะวันออก','K6–L7: East Mirror (พันเถาวัลย์ STR DC 12) → หมุนลงใต้','H9–I10: South Mirror (เช็ดเขม่า) → หมุนไปตะวันตก','B5–D7: ประตูผนึกเปิดทางขึ้นชั้นบน'], encounter:[{presetId:'shadow',x:64,y:34}], traps:[{presetId:'trap_beam',x:51,y:52,note:'ลำแสงสะท้อนผิดมุม • ปะทุ 2d6 Radiant/Fire (DEX DC 14 ลดครึ่ง)'},{presetId:'trap_secret',x:22,y:52,note:'ประตูผนึกขึ้นชั้นบน • เปิดเมื่อสะท้อนแสงครบ 3 กระจก'}] },
+      { id:'astral_vault_upper', act:'act3', cols:24, rows:18, unit:'ft', label:'🌌 หอโดมดาราชั้นบน A1–A5', title:'Act III ดันเจี้ยนขยาย (ชั้นบน): หอโดมดารา & สะพานกระจก A1–A5', sub:'24×18 Grid (120×90 ฟุต • 5 โซน) • ลานสู้มินิบอส The Brass Sentinel & เก็บ Prism Core', img:'../assets/maps/astral_vault_upper_battlemap.jpg', legend:['[A1] ล่างกลาง: โถงดาราจักร (บันไดคู่จากชั้นล่าง)','[A2] ซ้าย: สะพานกระจกร้าวเหนือปล่องมืด','[A3] กลางห้อง: โถงลูกโลกสุริยัน (เสากำบัง 4 ต้น — ลานสู้ Brass Sentinel!)','[A4] ขวา: หอสังเกตการณ์นักจดหมายเหตุ (แผนที่ดาวและวิธีซ่อมกรงขัง Act IV)','[A5] บนกลาง: ระเบียงแกน Prism Core'], encounter:[{presetId:'brass_sentinel',x:50,y:44},{presetId:'shadow',x:26,y:50}], traps:[{presetId:'trap_pit',x:20,y:50,note:'[A2] แผ่นกระจกร้าวข้างสะพาน • โดนผลักตก DEX Save DC 13 (2d6 ตกหลุม)'},{presetId:'trap_beam',x:50,y:50,note:'[A3] แกนแสงกลางลูกโลก • รอบที่ 2 ยิงคลื่น Blinding Flare (CON DC 13)'},{presetId:'trap_secret',x:50,y:16,note:'[A5] แกนกระจกสุริยัน (Prism Core) • รางวัลใหญ่ประจำ Act III!'}] },
+      { id:'ivory_spire', act:'act4', cols:16, rows:12, unit:'ft', label:'👑 ยอดหอคอยบอส [A]', title:'Act IV Final Boss Arena: ยอดหอคอยศิลาขาว [A]', sub:'16×12 Grid • ลานสู้ Arkas (เฟส 1) & Echo of Vael\'Kor (เฟส 2)', img:'../assets/maps/ivory_spire_battlemap.jpg', legend:['G5–J8: แท่นศิลาสุริยันกลางลาน (AC 14, HP 60)','F4, K4, F9, K9: เสาไฟสุริยัน 4 ต้น (จุดไฟเปิดจุดอ่อน Radiant!)','D3, L3, D10, L10: เศษกระจกเกิด Shadow Clone','H11–I12: บันไดทางขึ้นยอดหอคอย'], encounter:[{presetId:'arkas',x:50,y:40},{presetId:'vaelkor',x:50,y:56},{presetId:'shadow',x:25,y:26},{presetId:'shadow',x:75,y:26}], traps:[{presetId:'trap_beam',x:25,y:26,note:'เศษกระจกมุมซ้าย • Lair Action Init 20 เรียก Shadow Clone (HP 1)'},{presetId:'trap_beam',x:75,y:26,note:'เศษกระจกมุมขวา • Lair Action Init 20 เรียก Shadow Clone (HP 1)'},{presetId:'trap_pit',x:50,y:86,note:'ขอบเหวหมอกเถ้า • โดนผลักตกเหว DEX Save DC 13 เกาะขอบ'}] }
     ];
+    const ACT_FILTERS = [
+      { id:'all', label:'ทั้งหมด' },
+      { id:'world', label:'🌍 โลก/เมือง' },
+      { id:'act1', label:'⚱️ Act I' },
+      { id:'act2', label:'🏰 Act II' },
+      { id:'act3', label:'🔭 Act III' },
+      { id:'act4', label:'👑 Act IV' }
+    ];
+    const customMaps = [];
+    const getAllMaps = () => [...MAPS, ...customMaps];
 
     const TOKEN_PRESETS = [
       { id:'ser', group:'hero', boss:false, label:'เซราฟิน', role:'Paladin', initMod:0, maxHp:12, ac:16, ring:'#eab308', img:'../assets/tokens/seraphine.jpg' },
@@ -621,9 +698,11 @@
     if (!state.initiative) state.initiative = { round: 1, index: 0, entries: [] };
 
     let openDrawer = null; // All drawers collapsed by default (Anti-Spoiler!)
+    let activeActFilter = 'all';
     let selectedTokenIndices = new Set();
     let fogPaintMode = 'off'; // 'off' | 'reveal' | 'hide'
     let fogBrushRadius = 2.3;
+    let zoomLevel = 1, panX = 0, panY = 0, panMode = false, rulerMode = false;
     let playerPreview = false;
     let showBestiaryBosses = false;
     let playerWin = null;
@@ -666,7 +745,10 @@
 
     function syncPlayerWindow() {
       if (playerWin && !playerWin.closed) {
-        try { playerWin.postMessage({ type: 'VTT_SYNC', state }, '*'); } catch (_) {}
+        const curMap = getAllMaps().find(x => x.id === state.mapId);
+        const cam = (document.getElementById('chk-sync-zoom') && document.getElementById('chk-sync-zoom').checked)
+          ? { zoom: zoomLevel, panX, panY } : { zoom: 1, panX: 0, panY: 0 };
+        try { playerWin.postMessage({ type: 'VTT_SYNC', state, customMap: curMap && curMap.act === 'custom' ? curMap : null, cam }, '*'); } catch (_) {}
       }
     }
 
@@ -676,8 +758,11 @@
     }
 
     // ==================== PLAYER-ONLY VIEW MODE ====================
+    let pvCustomMap = null, pvCam = { zoom: 1, panX: 0, panY: 0 };
     function renderPlayerShell() {
-      const m = MAPS.find(x => x.id === state.mapId) || MAPS[0];
+      const m = (pvCustomMap && pvCustomMap.id === state.mapId) ? pvCustomMap : (getAllMaps().find(x => x.id === state.mapId) || MAPS[0]);
+      const pvStage = document.getElementById('pv-stage');
+      pvStage.style.transform = `translate(${pvCam.panX || 0}px, ${pvCam.panY || 0}px) scale(${pvCam.zoom || 1})`;
       const hh = String(state.hour).padStart(2, '0');
       document.getElementById('pv-map-title').textContent = '🗺️ ' + m.title;
       document.getElementById('pv-time').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
@@ -732,6 +817,8 @@
       window.addEventListener('message', ev => {
         if (ev.data && ev.data.type === 'VTT_SYNC' && ev.data.state) {
           state = ev.data.state;
+          if (ev.data.customMap) pvCustomMap = ev.data.customMap;
+          if (ev.data.cam) pvCam = ev.data.cam;
           renderPlayerShell();
         }
       });
@@ -774,7 +861,7 @@
 
       window.toggleDrawer = (name) => {
         openDrawer = (openDrawer === name) ? null : name;
-        ['heroes', 'monsters', 'traps', 'fog', 'init'].forEach(d => {
+        ['heroes', 'monsters', 'traps', 'fog', 'init', 'upload'].forEach(d => {
           document.getElementById('drawer-' + d).classList.toggle('hidden', openDrawer !== d);
         });
         document.querySelectorAll('.drawer-btn').forEach(b => {
@@ -802,8 +889,15 @@
       function renderActivePill() {
         const pill = document.getElementById('active-brush-pill');
         const selBtn = document.getElementById('btn-select-mode');
-        const isSelectMode = fogPaintMode === 'off' && !state.activeToken;
+        const isSelectMode = fogPaintMode === 'off' && !panMode && !rulerMode && !state.activeToken;
         selBtn.classList.toggle('active-tool', isSelectMode);
+        document.getElementById('btn-pan-mode').classList.toggle('primary', panMode);
+        document.getElementById('btn-ruler-mode').classList.toggle('primary', rulerMode);
+        document.getElementById('map-viewport').classList.toggle('panning', panMode);
+        document.getElementById('ruler-canvas').classList.toggle('active', rulerMode);
+        document.getElementById('ruler-canvas').classList.toggle('hidden', !rulerMode);
+        if (rulerMode) { pill.textContent = '📏 กำลังวัดระยะ (ลากบนแมพ)'; return; }
+        if (panMode) { pill.textContent = '✋ กำลังเลื่อนจอ (ลากเพื่อแพน)'; return; }
         if (fogPaintMode !== 'off') {
           pill.textContent = fogPaintMode === 'reveal' ? '🔦 กำลังเปิดหมอก' : '🌑 กำลังปิดหมอก';
           return;
@@ -816,8 +910,149 @@
         pill.textContent = p ? `พร้อมวาง: ${p.label} (ลาก=คลุมเลือก)` : 'กำลังเลือก: —';
       }
 
+      // Zoom, Pan & 5-ft Distance Ruler Logic
+      function applyCamera() {
+        if (zoomLevel <= 1) { zoomLevel = Math.max(0.6, zoomLevel); panX = 0; panY = 0; }
+        document.getElementById('map-stage').style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+        document.getElementById('zoom-label').textContent = Math.round(zoomLevel * 100) + '%';
+        syncPlayerWindow();
+      }
+      function resetCamera() { zoomLevel = 1; panX = 0; panY = 0; applyCamera(); }
+      document.getElementById('btn-zoom-in').onclick = () => { zoomLevel = Math.min(3, +(zoomLevel + 0.25).toFixed(2)); applyCamera(); };
+      document.getElementById('btn-zoom-out').onclick = () => { zoomLevel = Math.max(0.6, +(zoomLevel - 0.25).toFixed(2)); applyCamera(); };
+      document.getElementById('btn-zoom-reset').onclick = resetCamera;
+      document.getElementById('chk-sync-zoom').onchange = syncPlayerWindow;
+      document.getElementById('btn-pan-mode').onclick = () => {
+        panMode = !panMode;
+        if (panMode) { rulerMode = false; setFogMode('off'); }
+        renderActivePill();
+      };
+      document.getElementById('btn-ruler-mode').onclick = () => {
+        rulerMode = !rulerMode;
+        if (rulerMode) { panMode = false; setFogMode('off'); }
+        else {
+          const rc = document.getElementById('ruler-canvas');
+          rc.getContext('2d').clearRect(0, 0, rc.width, rc.height);
+          document.getElementById('ruler-readout').classList.add('hidden');
+        }
+        renderActivePill();
+      };
+
+      const viewportEl = document.getElementById('map-viewport');
+      viewportEl.addEventListener('wheel', e => {
+        e.preventDefault();
+        const rect = viewportEl.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        const oldZ = zoomLevel;
+        const nextZ = Math.max(0.6, Math.min(3.0, +(oldZ + (e.deltaY < 0 ? 0.18 : -0.18)).toFixed(2)));
+        if (nextZ === oldZ) return;
+        const ratio = nextZ / oldZ;
+        panX = mx - (mx - panX) * ratio;
+        panY = my - (my - panY) * ratio;
+        zoomLevel = nextZ;
+        applyCamera();
+      }, { passive: false });
+
+      viewportEl.addEventListener('pointerdown', e => {
+        if (!(panMode || e.button === 1 || e.altKey)) return;
+        e.preventDefault(); e.stopPropagation();
+        viewportEl.setPointerCapture(e.pointerId);
+        const sx = e.clientX, sy = e.clientY, ox = panX, oy = panY;
+        const mv = ev => { panX = ox + (ev.clientX - sx); panY = oy + (ev.clientY - sy); applyCamera(); };
+        const up = () => { viewportEl.removeEventListener('pointermove', mv); viewportEl.removeEventListener('pointerup', up); viewportEl.removeEventListener('pointercancel', up); };
+        viewportEl.addEventListener('pointermove', mv);
+        viewportEl.addEventListener('pointerup', up);
+        viewportEl.addEventListener('pointercancel', up);
+      });
+
+      const rulerCanvas = document.getElementById('ruler-canvas');
+      rulerCanvas.addEventListener('pointerdown', e => {
+        if (!rulerMode) return;
+        e.stopPropagation();
+        rulerCanvas.setPointerCapture(e.pointerId);
+        const rect = rulerCanvas.getBoundingClientRect();
+        const sx = ((e.clientX - rect.left) / rect.width) * rulerCanvas.width;
+        const sy = ((e.clientY - rect.top) / rect.height) * rulerCanvas.height;
+        const drawRuler = (ex, ey) => {
+          const ctx = rulerCanvas.getContext('2d');
+          ctx.clearRect(0, 0, rulerCanvas.width, rulerCanvas.height);
+          ctx.save();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.setLineDash([10, 6]);
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fill();
+
+          const m = getAllMaps().find(x => x.id === state.mapId) || MAPS[0];
+          const cols = m.cols || 24, rows = m.rows || 18;
+          const dxSq = Math.abs(ex - sx) / rulerCanvas.width * cols;
+          const dySq = Math.abs(ey - sy) / rulerCanvas.height * rows;
+          let label = '';
+          if (m.unit === 'day') {
+            const days = (Math.hypot(dxSq, dySq) * 0.45).toFixed(1);
+            label = `≈ ${days} วันเดินเท้า`;
+          } else {
+            const sq = Math.max(1, Math.round(Math.max(dxSq, dySq)));
+            const euclidFt = Math.round(Math.hypot(dxSq, dySq) * 5);
+            label = `${sq * 5} ft. (${sq} ช่อง • ตรง ${euclidFt} ft.)`;
+          }
+          const mx = (sx + ex) / 2, my = (sy + ey) / 2 - 14;
+          ctx.font = 'bold 20px Segoe UI, sans-serif';
+          const tw = ctx.measureText(label).width;
+          ctx.fillStyle = 'rgba(11,13,18,0.9)';
+          ctx.fillRect(mx - tw / 2 - 10, my - 18, tw + 20, 28);
+          ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2;
+          ctx.strokeRect(mx - tw / 2 - 10, my - 18, tw + 20, 28);
+          ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center';
+          ctx.fillText(label, mx, my + 2);
+          ctx.restore();
+          const out = document.getElementById('ruler-readout');
+          out.textContent = '📏 ' + label;
+          out.classList.remove('hidden');
+        };
+        const mv = ev => {
+          const ex = Math.max(0, Math.min(rulerCanvas.width, ((ev.clientX - rect.left) / rect.width) * rulerCanvas.width));
+          const ey = Math.max(0, Math.min(rulerCanvas.height, ((ev.clientY - rect.top) / rect.height) * rulerCanvas.height));
+          drawRuler(ex, ey);
+        };
+        const up = () => { rulerCanvas.removeEventListener('pointermove', mv); rulerCanvas.removeEventListener('pointerup', up); rulerCanvas.removeEventListener('pointercancel', up); };
+        rulerCanvas.addEventListener('pointermove', mv);
+        rulerCanvas.addEventListener('pointerup', up);
+        rulerCanvas.addEventListener('pointercancel', up);
+      });
+
+      document.getElementById('btn-add-custom-map').onclick = () => {
+        const fileIn = document.getElementById('up-map-file');
+        const file = fileIn.files && fileIn.files[0];
+        if (!file) { alert('กรุณาเลือกไฟล์ภาพแผนที่ (.jpg / .png / .webp) ก่อนครับ'); return; }
+        const name = document.getElementById('up-map-name').value.trim() || file.name.replace(/\.[^.]+$/, '');
+        const cols = Math.max(4, Math.min(80, Number(document.getElementById('up-map-cols').value) || 24));
+        const rows = Math.max(4, Math.min(80, Number(document.getElementById('up-map-rows').value) || 18));
+        const reader = new FileReader();
+        reader.onload = () => {
+          const id = 'custom_' + Date.now();
+          customMaps.push({
+            id, act: 'custom', cols, rows, unit: 'ft',
+            label: '📂 ' + name, title: 'แผนที่กำหนดเอง: ' + name,
+            sub: `${cols}×${rows} Grid (${cols * 5}×${rows * 5} ฟุต • อัปโหลดจากเครื่อง)`,
+            img: reader.result, legend: ['แผนที่ที่อัปโหลดเอง — วางหมาก คลุมหมอก และวัดระยะได้ทันที!']
+          });
+          activeActFilter = 'all';
+          state.mapId = id;
+          selectedTokenIndices.clear();
+          fileIn.value = '';
+          document.getElementById('up-map-name').value = '';
+          toggleDrawer(null);
+          resetCamera();
+          save(); renderMap();
+        };
+        reader.readAsDataURL(file);
+      };
+
       document.getElementById('btn-select-mode').onclick = () => {
         state.activeToken = null;
+        panMode = false; rulerMode = false;
         setFogMode('off');
         save();
         renderPalette();
@@ -957,17 +1192,24 @@
 
       // Map & Tokens
       function renderMap() {
-        const m = MAPS.find(x => x.id === state.mapId) || MAPS[0];
+        const allMaps = getAllMaps();
+        const m = allMaps.find(x => x.id === state.mapId) || MAPS[0];
+        const actEl = document.getElementById('map-act-filter');
+        const filters = customMaps.length ? [...ACT_FILTERS, { id:'custom', label:`📂 แมพเอง (${customMaps.length})` }] : ACT_FILTERS;
+        actEl.innerHTML = filters.map(f => `<button data-act="${f.id}" class="mini ${activeActFilter===f.id?'primary':''}">${f.label}</button>`).join('');
+        actEl.querySelectorAll('button').forEach(b => b.onclick = () => { activeActFilter = b.dataset.act; renderMap(); });
+
+        const visibleMaps = activeActFilter === 'all' ? allMaps : allMaps.filter(x => x.act === activeActFilter);
         const sel = document.getElementById('map-selector');
-        sel.innerHTML = MAPS.map(x => `<button data-m="${x.id}" class="${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
+        sel.innerHTML = visibleMaps.map(x => `<button data-m="${x.id}" class="mini ${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
         sel.querySelectorAll('button').forEach(b => b.onclick = () => {
-          state.mapId = b.dataset.m; selectedTokenIndices.clear(); save(); renderMap();
+          state.mapId = b.dataset.m; selectedTokenIndices.clear(); resetCamera(); save(); renderMap();
         });
         renderSizeBtns();
         document.getElementById('map-image').src = m.img;
         document.getElementById('map-title').textContent = m.title;
         document.getElementById('map-sub').textContent = m.sub;
-        document.getElementById('map-legend').innerHTML = m.legend.map(l => `<li>${l}</li>`).join('');
+        document.getElementById('map-legend').innerHTML = (m.legend || []).map(l => `<li>${l}</li>`).join('');
         renderTokens();
         renderFogUI();
       }
@@ -1282,7 +1524,8 @@
         if (playerPreview || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
         if (e.key === 'Escape') {
           selectedTokenIndices.clear();
-          state.activeToken = null;
+          state.activeToken = null; panMode = false; rulerMode = false;
+          document.getElementById('ruler-readout').classList.add('hidden');
           setFogMode('off');
           save(); renderPalette(); renderTokens();
           return;
@@ -1323,14 +1566,14 @@
         toggleDrawer(null); renderTokens();
       };
       document.getElementById('btn-spawn-encounter').onclick = () => {
-        const m = MAPS.find(x => x.id === state.mapId);
+        const m = getAllMaps().find(x => x.id === state.mapId);
         const hiddenFlag = document.getElementById('chk-place-hidden').checked;
         if (m && m.encounter) m.encounter.forEach(e => placeToken(e.presetId, e.x, e.y, hiddenFlag));
         selectedTokenIndices.clear();
         toggleDrawer(null); renderTokens();
       };
       document.getElementById('btn-spawn-traps').onclick = () => {
-        const m = MAPS.find(x => x.id === state.mapId);
+        const m = getAllMaps().find(x => x.id === state.mapId);
         if (!m || !m.traps || !m.traps.length) { alert('แผนที่นี้ไม่มีกับดักประจำฉาก คุณสามารถเลือกหมากกับดักวางเองได้เลยครับ'); return; }
         const hiddenFlag = document.getElementById('chk-trap-hidden').checked;
         m.traps.forEach(t => placeToken(t.presetId, t.x, t.y, hiddenFlag, t.note || ''));
