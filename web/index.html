@@ -57,6 +57,12 @@
     button.active-tool { background: rgba(234,179,8,.18); border-color: var(--gold); color: #fef08a; }
     button.danger { border-color: var(--danger); color: #fca5a5; }
     button.danger:hover { background: rgba(239,68,68,.16); border-color: var(--danger); }
+    button.sync-pending {
+      background: #f59e0b; color: #111; border-color: #fde047;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+      animation: pulseSync 1.6s infinite;
+    }
+    @keyframes pulseSync { 0%,100% { box-shadow: 0 0 6px rgba(245,158,11,.45); } 50% { box-shadow: 0 0 16px rgba(250,204,21,.9); } }
     button.mini { padding: 3px 8px; font-size: 11px; }
     input[type="text"], input[type="number"], select {
       background: var(--bg); color: var(--text); border: 1px solid var(--border);
@@ -233,6 +239,18 @@
           </div>
         </div>
         <div class="row" id="map-selector"></div>
+      </div>
+
+      <!-- GM SANDBOX / BROADCAST SYNC BAR (Preview -> Push Live to Player Tab!) -->
+      <div id="broadcast-bar" class="inner row between" style="padding:7px 11px;border-color:var(--gold)">
+        <div class="row">
+          <strong id="sync-status-text" style="font-size:12px">🔒 โหมดเตรียมฉาก (Preview): แก้ไขส่วนตัวได้อิสระ จอผู้เล่นจะไม่เปลี่ยนจนกว่าจะกดซิงก์</strong>
+        </div>
+        <div class="row">
+          <button id="btn-push-live" class="mini primary" title="ส่งฉาก หมอก หมาก และสถานะทั้งหมดขึ้นจอผู้เล่นทันที (Ctrl+Enter)">🚀 ซิงก์ขึ้นจอผู้เล่น</button>
+          <button id="btn-discard-draft" class="mini hidden" title="ยกเลิกการแก้ไขและดึงกระดาน DM กลับไปตรงกับจอผู้เล่น">↩️ ดึงกลับสภาพจอผู้เล่น</button>
+          <button id="btn-sync-mode-toggle" class="mini" title="สลับระหว่างโหมดเตรียมฉาก (กดซิงก์เอง) กับซิงก์สดอัตโนมัติ">🔒 เตรียมฉาก (กดซิงก์เอง)</button>
+        </div>
       </div>
 
       <!-- Zoom, Pan & 5-ft Distance Ruler Bar -->
@@ -695,6 +713,8 @@
       remove(k) { delete _memStore[k]; try { localStorage.removeItem(k); } catch (_) {} }
     };
     const KEY = 'aethel_varn_web_v3';
+    const LIVE_KEY = 'aethel_varn_web_v3_live';
+    const SYNC_MODE_KEY = 'aethel_varn_sync_mode';
     const defaultHeroTrack = () => Object.fromEntries(HEROES.map(h => [h.id, { hp: h.hp, taint: 0 }]));
     const defaultState = () => ({
       mapId: 'regional',
@@ -710,10 +730,20 @@
       heroTrack: defaultHeroTrack()
     });
 
-    let state = Object.assign(defaultState(), JSON.parse(safeStorage.get(KEY) || '{}'));
+    const initialRaw = IS_PLAYER_VIEW
+      ? (safeStorage.get(LIVE_KEY) || safeStorage.get(KEY) || '{}')
+      : (safeStorage.get(KEY) || '{}');
+    let state = Object.assign(defaultState(), JSON.parse(initialRaw));
     if (!state.heroTrack) state.heroTrack = defaultHeroTrack();
     if (!state.fogByMap) state.fogByMap = {};
     if (!state.initiative) state.initiative = { round: 1, index: 0, entries: [] };
+
+    let syncMode = safeStorage.get(SYNC_MODE_KEY) || 'manual'; // 'manual' (GM Sandbox) | 'auto' (Instant Live)
+    let liveSnapshotRaw = safeStorage.get(LIVE_KEY);
+    if (!IS_PLAYER_VIEW && !liveSnapshotRaw) {
+      liveSnapshotRaw = JSON.stringify(state);
+      safeStorage.set(LIVE_KEY, liveSnapshotRaw);
+    }
 
     let openDrawer = null; // All drawers collapsed by default (Anti-Spoiler!)
     let activeActFilter = 'all';
@@ -762,11 +792,11 @@
     }
 
     const vttChan = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('aethel_varn_vtt_v4') : null;
-    function syncPlayerWindow() {
-      const curMap = getAllMaps().find(x => x.id === state.mapId);
+    function broadcastStateToPlayers(targetState) {
+      const curMap = getAllMaps().find(x => x.id === targetState.mapId);
       const cam = (document.getElementById('chk-sync-zoom') && document.getElementById('chk-sync-zoom').checked)
         ? { zoom: zoomLevel, panX, panY } : { zoom: 1, panX: 0, panY: 0 };
-      const msg = { type: 'VTT_SYNC', state, customMap: curMap && curMap.act === 'custom' ? curMap : null, cam };
+      const msg = { type: 'VTT_SYNC', state: targetState, customMap: curMap && curMap.act === 'custom' ? curMap : null, cam };
       if (playerWin && !playerWin.closed) {
         try { playerWin.postMessage(msg, '*'); } catch (_) {}
       }
@@ -775,9 +805,67 @@
       }
     }
 
+    function renderBroadcastBar() {
+      if (IS_PLAYER_VIEW) return;
+      const bar = document.getElementById('broadcast-bar');
+      const txt = document.getElementById('sync-status-text');
+      const pushBtn = document.getElementById('btn-push-live');
+      const discBtn = document.getElementById('btn-discard-draft');
+      const modeBtn = document.getElementById('btn-sync-mode-toggle');
+      if (!bar) return;
+      const currentRaw = JSON.stringify(state);
+      const dirty = currentRaw !== liveSnapshotRaw;
+
+      if (syncMode === 'auto') {
+        bar.style.borderColor = '#22c55e';
+        txt.innerHTML = '<span style="color:#4ade80">🟢 ซิงก์สดอัตโนมัติ:</span> ทุกการขยับจะแสดงบนจอผู้เล่นทันที';
+        pushBtn.className = 'mini';
+        pushBtn.textContent = '📡 ซิงก์ซ้ำอีกครั้ง';
+        discBtn.classList.add('hidden');
+        modeBtn.textContent = '🟢 ซิงก์สด (กดเปลี่ยนเป็นเตรียมฉาก)';
+      } else {
+        modeBtn.textContent = '🔒 เตรียมฉาก (กดเปลี่ยนเป็นซิงก์สด)';
+        if (dirty) {
+          bar.style.borderColor = '#f59e0b';
+          txt.innerHTML = '<span style="color:#fbbf24">🟠 โหมดเตรียมฉาก (GM Preview):</span> มีการแก้ไขที่ยังไม่ส่งขึ้นจอผู้เล่น (จอผู้เล่นยังค้างภาพเดิมปลอดภัย!)';
+          pushBtn.className = 'mini sync-pending';
+          pushBtn.textContent = '🚀 ซิงก์ขึ้นจอผู้เล่น (มีอัปเดต!)';
+          discBtn.classList.remove('hidden');
+        } else {
+          bar.style.borderColor = 'var(--border)';
+          txt.innerHTML = '<span style="color:#93c5fd">🔒 โหมดเตรียมฉาก (GM Preview):</span> จอผู้เล่นตรงกับปัจจุบันแล้ว — ขยับ/เปิดหมอกลองก่อนแล้วค่อยกดซิงก์ได้';
+          pushBtn.className = 'mini primary';
+          pushBtn.textContent = '✅ จอผู้เล่นตรงกันแล้ว';
+          discBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function pushLiveToPlayers() {
+      const raw = JSON.stringify(state);
+      liveSnapshotRaw = raw;
+      safeStorage.set(LIVE_KEY, raw);
+      broadcastStateToPlayers(JSON.parse(raw));
+      renderBroadcastBar();
+    }
+
+    function syncPlayerWindow() {
+      if (syncMode === 'auto') {
+        pushLiveToPlayers();
+      } else {
+        // Only send the LAST APPROVED live snapshot (never leak unsynced GM draft!)
+        const approved = liveSnapshotRaw ? JSON.parse(liveSnapshotRaw) : state;
+        broadcastStateToPlayers(approved);
+      }
+    }
+
     function save() {
       safeStorage.set(KEY, JSON.stringify(state));
-      syncPlayerWindow();
+      if (syncMode === 'auto') {
+        pushLiveToPlayers();
+      } else {
+        renderBroadcastBar();
+      }
     }
 
     // ==================== PLAYER-ONLY VIEW MODE ====================
@@ -856,14 +944,14 @@
         };
       }
       window.addEventListener('storage', ev => {
-        if (ev.key === KEY && ev.newValue) {
+        if (ev.key === LIVE_KEY && ev.newValue) {
           state = JSON.parse(ev.newValue);
           renderPlayerShell();
         }
       });
-      let lastRaw = safeStorage.get(KEY) || '';
+      let lastRaw = safeStorage.get(LIVE_KEY) || '';
       setInterval(() => {
-        const raw = safeStorage.get(KEY) || '';
+        const raw = safeStorage.get(LIVE_KEY) || '';
         if (raw && raw !== lastRaw) {
           lastRaw = raw;
           try { state = JSON.parse(raw); renderPlayerShell(); } catch (_) {}
@@ -886,6 +974,24 @@
       };
       document.getElementById('btn-open-player-win').onclick = openPlayerTab;
       document.getElementById('btn-open-player-tab').onclick = openPlayerTab;
+
+      document.getElementById('btn-push-live').onclick = () => {
+        pushLiveToPlayers();
+      };
+      document.getElementById('btn-discard-draft').onclick = () => {
+        if (!liveSnapshotRaw) return;
+        if (!confirm('ยกเลิกการแก้ไขที่ยังไม่ซิงก์ และดึงกระดาน DM กลับไปตรงกับภาพที่ผู้เล่นเห็นอยู่ตอนนี้ใช่หรือไม่?')) return;
+        state = Object.assign(defaultState(), JSON.parse(liveSnapshotRaw));
+        selectedTokenIndices.clear();
+        safeStorage.set(KEY, JSON.stringify(state));
+        renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderHeroes(); renderBroadcastBar();
+      };
+      document.getElementById('btn-sync-mode-toggle').onclick = () => {
+        syncMode = (syncMode === 'manual') ? 'auto' : 'manual';
+        safeStorage.set(SYNC_MODE_KEY, syncMode);
+        if (syncMode === 'auto') pushLiveToPlayers();
+        else renderBroadcastBar();
+      };
 
       function switchTab(id) {
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
@@ -1554,9 +1660,14 @@
         mapStageEl.addEventListener('pointercancel', onUp);
       });
 
-      // Keyboard Shortcuts for Multi-Selected Tokens (Esc / Delete / Arrow Nudge)
+      // Keyboard Shortcuts for Multi-Selected Tokens (Ctrl+Enter Push Live / Esc / Delete / Arrow Nudge)
       document.addEventListener('keydown', e => {
         if (playerPreview || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          pushLiveToPlayers();
+          return;
+        }
         if (e.key === 'Escape') {
           selectedTokenIndices.clear();
           state.activeToken = null; panMode = false; rulerMode = false;
@@ -1821,9 +1932,12 @@
       document.getElementById('btn-reset-all').onclick = () => {
         if (!confirm('รีเซ็ตสถานะทั้งหมด (หมากทุกแมพ, หมอกบังแผนที่, ลำดับเทิร์น, Eclipse Clock, เวลา/ตะเกียง, 3 ขั้วอำนาจ, HP/Taint ผู้เล่น และประวัติทอยเต๋า) กลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
         safeStorage.remove(KEY);
+        safeStorage.remove(LIVE_KEY);
         state = defaultState(); selectedTokenIndices.clear(); logs.length = 0; taintEl.value = 0;
         setFogMode('off'); toggleDrawer(null);
-        save(); renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
+        safeStorage.set(KEY, JSON.stringify(state));
+        pushLiveToPlayers();
+        renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
       };
 
       document.getElementById('btn-toggle-spoilers').onclick = e => {
@@ -1839,7 +1953,7 @@
       applyWebTheme(safeStorage.get('aethel_varn_web_theme') || 'dark');
       document.getElementById('btn-theme-toggle').onclick = () => applyWebTheme(document.body.classList.contains('light-mode') ? 'dark' : 'light');
 
-      renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
+      renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters(); renderBroadcastBar();
     }
   </script>
 </body>
