@@ -227,6 +227,7 @@
           <div class="row" id="map-act-filter"></div>
           <div class="row">
             <button data-drawer="upload" class="drawer-btn mini">➕ ใส่แมพเอง</button>
+            <button id="btn-open-player-tab" class="primary mini" title="เปิดแท็บใหม่เฉพาะมุมมองผู้เล่นสำหรับแชร์จอ Discord (ซิงก์สด)">📺 เปิดแท็บผู้เล่น</button>
             <button id="btn-player-preview" title="ดูมุมมองผู้เล่น (หมอกทึบ + ซ่อนหมากลับ)">👁️ มุมผู้เล่น</button>
             <button id="btn-stream-mode" title="ซ่อนหัวเว็บและแถบข้างเพื่อให้แผนที่เต็มจอ">🖥️ โหมดสตรีมเต็มจอ</button>
           </div>
@@ -760,12 +761,17 @@
       }
     }
 
+    const vttChan = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('aethel_varn_vtt_v4') : null;
     function syncPlayerWindow() {
+      const curMap = getAllMaps().find(x => x.id === state.mapId);
+      const cam = (document.getElementById('chk-sync-zoom') && document.getElementById('chk-sync-zoom').checked)
+        ? { zoom: zoomLevel, panX, panY } : { zoom: 1, panX: 0, panY: 0 };
+      const msg = { type: 'VTT_SYNC', state, customMap: curMap && curMap.act === 'custom' ? curMap : null, cam };
       if (playerWin && !playerWin.closed) {
-        const curMap = getAllMaps().find(x => x.id === state.mapId);
-        const cam = (document.getElementById('chk-sync-zoom') && document.getElementById('chk-sync-zoom').checked)
-          ? { zoom: zoomLevel, panX, panY } : { zoom: 1, panX: 0, panY: 0 };
-        try { playerWin.postMessage({ type: 'VTT_SYNC', state, customMap: curMap && curMap.act === 'custom' ? curMap : null, cam }, '*'); } catch (_) {}
+        try { playerWin.postMessage(msg, '*'); } catch (_) {}
+      }
+      if (vttChan) {
+        try { vttChan.postMessage(msg); } catch (_) {}
       }
     }
 
@@ -839,6 +845,16 @@
           renderPlayerShell();
         }
       });
+      if (vttChan) {
+        vttChan.onmessage = ev => {
+          if (ev.data && ev.data.type === 'VTT_SYNC' && ev.data.state) {
+            state = ev.data.state;
+            if (ev.data.customMap) pvCustomMap = ev.data.customMap;
+            if (ev.data.cam) pvCam = ev.data.cam;
+            renderPlayerShell();
+          }
+        };
+      }
       window.addEventListener('storage', ev => {
         if (ev.key === KEY && ev.newValue) {
           state = JSON.parse(ev.newValue);
@@ -862,12 +878,14 @@
         if (ev.data && ev.data.type === 'PLAYER_READY') syncPlayerWindow();
       });
 
-      document.getElementById('btn-open-player-win').onclick = () => {
+      const openPlayerTab = () => {
         const base = location.href.split('?')[0];
-        playerWin = window.open(base + '?view=player', 'aethel_varn_player_view', 'width=1280,height=820');
+        playerWin = window.open(base + '?view=player', '_blank');
         setTimeout(syncPlayerWindow, 350);
         setTimeout(syncPlayerWindow, 900);
       };
+      document.getElementById('btn-open-player-win').onclick = openPlayerTab;
+      document.getElementById('btn-open-player-tab').onclick = openPlayerTab;
 
       function switchTab(id) {
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
