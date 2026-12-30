@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>สุริยันดับใต้หุบผาคริสตัล — Interactive VTT &amp; DM Hub v4</title>
+  <title>สุริยันดับใต้หุบผาคริสตัล — VTT &amp; DM Hub</title>
   <style>
     :root {
-      --bg: #0f1117;
-      --card: #181c26;
-      --card-inner: #12151e;
-      --border: #2a3142;
+      --bg: #0d1017;
+      --card: #161b26;
+      --card-inner: #11151f;
+      --border: #262e3f;
       --text: #eef1f7;
-      --muted: #98a2b8;
+      --muted: #94a0b8;
       --gold: #eab308;
       --danger: #ef4444;
       --ok: #22c55e;
@@ -29,24 +29,85 @@
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 14px;
+      margin: 0; padding: 10px 14px;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
     }
-    body.stream-mode { padding: 8px; }
+    body.stream-mode { padding: 6px; }
     body.stream-mode .hide-in-stream { display: none !important; }
-    body.stream-mode .wrap { max-width: 100%; gap: 8px; }
+    body.stream-mode .wrap { max-width: 100%; gap: 6px; }
     body.stream-mode .map-layout { grid-template-columns: 1fr; }
     body.player-view { padding: 8px; overflow-x: hidden; }
 
-    .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .wrap { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
-    .inner { background: var(--card-inner); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .inner { background: var(--card-inner); border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .between { justify-content: space-between; }
     .muted { color: var(--muted); font-size: 12px; }
     .pill { padding: 4px 10px; border-radius: 999px; background: var(--card-inner); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
     .pill.accent { border-color: var(--gold); color: #fde047; }
+    body.light-mode .pill.accent { color: #854d0e; }
+
+    /* Sleek Casual-Friendly App Bar */
+    .topbar {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 8px;
+    }
+    .brand { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; display: flex; align-items: center; gap: 6px; }
+    .seg-tabs {
+      display: inline-flex; flex-wrap: wrap; gap: 4px;
+      background: var(--card-inner); border: 1px solid var(--border);
+      padding: 3px; border-radius: 10px;
+    }
+    .seg-tabs button {
+      border: none; background: transparent; padding: 5px 11px; border-radius: 7px;
+      color: var(--muted); font-weight: 600; font-size: 12px;
+    }
+    .seg-tabs button:hover { color: var(--text); background: rgba(255,255,255,.05); }
+    .seg-tabs button.primary { background: var(--gold); color: #111; }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px;
+      border-radius: 999px; background: var(--card-inner); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .status-chip:hover { border-color: var(--gold); }
+    .map-select {
+      background: var(--card-inner); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 700;
+      min-width: 230px; max-width: 310px; cursor: pointer;
+    }
+    .map-select:focus { outline: none; border-color: var(--gold); }
+
+    /* Floating Camera Pill on Map Bottom-Right (Google Maps / Figma Style) */
+    .map-float-cam {
+      position: absolute; right: 10px; bottom: 10px; z-index: 65;
+      display: flex; align-items: center; gap: 4px; padding: 4px 7px;
+      border-radius: 999px; background: rgba(13, 16, 23, 0.88);
+      border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .map-float-cam button {
+      background: transparent; border: 1px solid transparent; color: #eef1f7;
+      padding: 3px 7px; font-size: 12px; border-radius: 999px;
+    }
+    .map-float-cam button:hover { background: rgba(255,255,255,0.12); border-color: transparent; }
+    .map-float-cam button.primary { background: var(--gold); color: #111; }
+    .cam-sep { width: 1px; height: 16px; background: rgba(255,255,255,0.18); margin: 0 2px; }
+    .map-float-readout {
+      position: absolute; left: 10px; bottom: 10px; z-index: 65;
+      background: rgba(13, 16, 23, 0.9); color: #fef08a; border: 1px solid var(--gold);
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .stream-exit-float {
+      display: none; position: fixed; top: 10px; right: 10px; z-index: 120;
+      background: rgba(13,16,23,.9); border: 1px solid var(--gold); color: #fef08a;
+    }
+    body.stream-mode .stream-exit-float { display: inline-flex; }
+    details.casual-guide summary { cursor: pointer; font-weight: 700; font-size: 12px; color: var(--text); list-style: none; }
+    details.casual-guide summary::-webkit-details-marker { display: none; }
+
     button {
       cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
       background: var(--card-inner); color: var(--text); padding: 6px 11px;
@@ -55,6 +116,9 @@
     button:hover { border-color: var(--gold); }
     button.primary { background: var(--gold); color: #111; border-color: var(--gold); }
     button.active-tool { background: rgba(234,179,8,.18); border-color: var(--gold); color: #fef08a; }
+    body.light-mode button.active-tool { color: #854d0e; }
+    button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    button.ghost:hover { background: var(--card-inner); color: var(--text); border-color: var(--border); }
     button.danger { border-color: var(--danger); color: #fca5a5; }
     button.danger:hover { background: rgba(239,68,68,.16); border-color: var(--danger); }
     button.sync-pending {
@@ -63,7 +127,7 @@
       animation: pulseSync 1.6s infinite;
     }
     @keyframes pulseSync { 0%,100% { box-shadow: 0 0 6px rgba(245,158,11,.45); } 50% { box-shadow: 0 0 16px rgba(250,204,21,.9); } }
-    button.mini { padding: 3px 8px; font-size: 11px; }
+    button.mini { padding: 4px 9px; font-size: 11px; }
     input[type="text"], input[type="number"], select {
       background: var(--bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 7px; padding: 5px 8px; font-size: 12px;
@@ -198,82 +262,110 @@
 
   <!-- MAIN DM / CAMPAIGN HUB SHELL -->
   <div id="dm-shell" class="wrap">
-    <header class="card row between hide-in-stream">
-      <div>
-        <div style="font-size:17px;font-weight:800">🐉 สุริยันดับใต้หุบผาคริสตัล — The Shattered Sun of Aethel-Varn</div>
-        <div class="muted">VTT Board v4 • 15 แผนที่ (ดันเจี้ยน 2 ชั้น + ซูม/เลื่อนจอ + ไม้บรรทัดฟุต) • ถาดหมากพับเก็บ • หมอกบังแผนที่ • ลำดับเทิร์น • ซิงก์หน้าต่างผู้เล่นสด</div>
+    <button id="btn-stream-exit-float" class="stream-exit-float mini" onclick="document.getElementById('btn-stream-mode').click()">🗗 ออกจากเต็มจอ</button>
+
+    <!-- UNIFIED CLEAN TOP BAR (1 Calm Row instead of 2 Heavy Bars) -->
+    <header class="topbar hide-in-stream">
+      <div class="row" style="gap:10px">
+        <div class="brand">🐉 <span>อาเอเธลวาร์น</span></div>
+        <nav class="seg-tabs">
+          <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่</button>
+          <button data-tab="trackers" class="tab-btn">🎲 ทอยเต๋า &amp; เวลา</button>
+          <button data-tab="heroes" class="tab-btn">🛡️ ผู้เล่น 7 สาย</button>
+          <button data-tab="monsters" class="tab-btn">👹 มอนสเตอร์</button>
+          <button data-tab="dm" class="tab-btn">🔒 โพย DM</button>
+        </nav>
       </div>
       <div class="row">
-        <span id="hdr-time" class="pill">วันที่ 1 • 20:00 น.</span>
-        <span id="hdr-clock" class="pill">Eclipse 0/10</span>
-        <span id="hdr-lantern" class="pill">ตะเกียง 6 ชม.</span>
-        <button id="btn-theme-toggle" class="mini">☀️ โหมดสว่าง</button>
-        <button id="btn-reset-all" class="danger">🔄 รีเซ็ตทั้งหมด</button>
+        <div class="status-chip" title="คลิกเพื่อปรับเวลา ตะเกียง หรือ Eclipse Clock" onclick="document.querySelector('[data-tab=trackers]').click()">
+          <span id="hdr-time">วันที่ 1 • 20:00 น.</span>
+          <span class="muted">|</span>
+          <span id="hdr-clock">🌑 0/10</span>
+          <span class="muted">|</span>
+          <span id="hdr-lantern">🏮 6 ชม.</span>
+        </div>
+        <button id="btn-open-player-win" class="primary" title="เปิดแท็บใหม่เฉพาะมุมมองผู้เล่นสำหรับแชร์จอใน Discord">📺 แชร์จอผู้เล่น</button>
+        <button id="btn-settings-toggle" class="mini" title="ตั้งค่าธีม คู่มือ PDF และรีเซ็ต">⚙️</button>
       </div>
     </header>
 
-    <nav class="row between hide-in-stream">
-      <div class="row">
-        <button data-tab="maps" class="tab-btn primary">🗺️ แผนที่ &amp; หมาก VTT (15 ใบ)</button>
-        <button data-tab="trackers" class="tab-btn">🌑 ตัวคุมระบบ &amp; ทอยเต๋า</button>
-        <button data-tab="heroes" class="tab-btn">🛡️ ผู้เล่น 7 สาย</button>
-        <button data-tab="monsters" class="tab-btn">👹 มอนสเตอร์ &amp; บอส</button>
-        <button data-tab="dm" class="tab-btn">🔒 ฉากบัง DM (Spoiler)</button>
+    <!-- COLLAPSIBLE SETTINGS PANEL (Hidden by default) -->
+    <div id="settings-panel" class="drawer-box hidden hide-in-stream">
+      <div class="row between">
+        <strong>⚙️ ตั้งค่า &amp; คู่มือแคมเปญ</strong>
+        <button class="mini" onclick="document.getElementById('settings-panel').classList.add('hidden')">▲ ปิด</button>
       </div>
-      <div class="row">
-        <button id="btn-open-player-win" class="primary">📺 เปิดหน้าต่างผู้เล่น (แชร์ Discord)</button>
+      <div class="row between">
+        <div class="row">
+          <button id="btn-theme-toggle" class="mini">☀️ โหมดสว่าง</button>
+          <a href="../docs/Player_Guide_Aethel_Varn.pdf" target="_blank" style="text-decoration:none"><button class="mini" type="button">📖 คู่มือผู้เล่น (PDF)</button></a>
+          <a href="../docs/DM_Guide_Aethel_Varn.pdf" target="_blank" style="text-decoration:none"><button class="mini" type="button">🔒 คู่มือ DM (PDF)</button></a>
+        </div>
+        <button id="btn-reset-all" class="mini danger">🔄 รีเซ็ตสถานะทั้งหมด</button>
       </div>
-    </nav>
+    </div>
 
-    <!-- TAB 1: MAPS & VISUAL VTT -->
-    <section id="tab-maps" class="tab-panel card" style="display:flex;flex-direction:column;gap:10px">
-      <!-- Top Row: Act Filter + Map Selector + Stream/Preview Controls -->
-      <div style="display:flex;flex-direction:column;gap:7px">
+    <!-- TAB 1: MAPS & VISUAL VTT (Clean Casual Layout!) -->
+    <section id="tab-maps" class="tab-panel card" style="display:flex;flex-direction:column;gap:9px">
+      <!-- SINGLE CLEAN MAP CONTROL BAR -->
+      <div class="row between">
+        <div class="row">
+          <button id="btn-map-prev" class="mini" title="แผนที่ก่อนหน้า">◀</button>
+          <select id="map-select" class="map-select" aria-label="เลือกแผนที่"></select>
+          <button id="btn-map-next" class="mini" title="แผนที่ถัดไป">▶</button>
+        </div>
+        <div class="row">
+          <button data-drawer="heroes" class="drawer-btn">🛡️ ผู้เล่น</button>
+          <button data-drawer="monsters" class="drawer-btn">👹 มอน</button>
+          <button data-drawer="traps" class="drawer-btn">⚠️ กับดัก</button>
+          <button data-drawer="fog" class="drawer-btn">☁️ หมอก <span id="fog-badge" class="muted"></span></button>
+          <button data-drawer="init" class="drawer-btn">⚔️ เทิร์น <span id="init-badge" class="muted"></span></button>
+          <button data-drawer="tools" class="drawer-btn">🧰 เครื่องมือ ▾</button>
+        </div>
+      </div>
+
+      <!-- SLIM DM BROADCAST BAR (Preview -> Push Live to Player Tab) -->
+      <div id="broadcast-bar" class="inner row between" style="padding:6px 10px;border-color:var(--border)">
+        <div class="row">
+          <strong id="sync-status-text" style="font-size:12px">🔒 โหมดซ้อมฉาก DM: แก้ไขส่วนตัวก่อนแล้วค่อยส่งขึ้นจอเพื่อน</strong>
+          <span id="active-brush-pill" class="pill accent hidden"></span>
+        </div>
+        <div class="row">
+          <button id="btn-push-live" class="mini primary" title="ส่งฉาก หมอก และหมากทั้งหมดขึ้นจอผู้เล่นทันที (Ctrl+Enter)">🚀 ส่งขึ้นจอเพื่อน</button>
+          <button id="btn-discard-draft" class="mini hidden" title="ยกเลิกการแก้ไขแล้วดึงกลับไปตรงกับจอเพื่อน">↩️ ย้อนกลับ</button>
+          <button id="btn-sync-mode-toggle" class="mini ghost" title="สลับระหว่างโหมดซ้อมฉาก DM กับซิงก์สดอัตโนมัติ">🔒 ซ้อมฉาก DM</button>
+          <button id="btn-open-player-tab" class="hidden" aria-hidden="true"></button>
+        </div>
+      </div>
+
+      <!-- DRAWER: SECONDARY / PRO TOOLS (Tucked away neatly so screen stays clean!) -->
+      <div id="drawer-tools" class="drawer-box hidden">
         <div class="row between">
-          <div class="row" id="map-act-filter"></div>
+          <strong>🧰 เครื่องมือเสริม &amp; จัดการแผนที่</strong>
+          <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
+        </div>
+        <div class="row between">
           <div class="row">
-            <button data-drawer="upload" class="drawer-btn mini">➕ ใส่แมพเอง</button>
-            <button id="btn-open-player-tab" class="primary mini" title="เปิดแท็บใหม่เฉพาะมุมมองผู้เล่นสำหรับแชร์จอ Discord (ซิงก์สด)">📺 เปิดแท็บผู้เล่น</button>
-            <button id="btn-player-preview" title="ดูมุมมองผู้เล่น (หมอกทึบ + ซ่อนหมากลับ)">👁️ มุมผู้เล่น</button>
-            <button id="btn-stream-mode" title="ซ่อนหัวเว็บและแถบข้างเพื่อให้แผนที่เต็มจอ">🖥️ โหมดสตรีมเต็มจอ</button>
+            <button id="btn-select-mode" class="mini" title="ลากคลุมเลือกหลายหมาก / เดินหมากปกติ (Esc)">🔲 ลากคลุมเลือกหลายตัว</button>
+            <button id="btn-player-preview" class="mini" title="ลองดูภาพแบบที่ผู้เล่นเห็น (หมอกทึบ + ซ่อนหมากลับ)">👁️ ลองดูมุมผู้เล่น</button>
+            <button id="btn-stream-mode" class="mini" title="ขยายแผนที่เต็มจอซ่อนแถบข้าง">🖥️ โหมดเต็มจอ</button>
+            <button data-drawer="upload" class="drawer-btn mini">➕ ใส่แผนที่เอง</button>
+            <label class="row muted" style="gap:4px;cursor:pointer;margin-left:4px">
+              <input id="chk-sync-zoom" type="checkbox" /> 🔗 ซิงก์ซูมไปจอเพื่อน
+            </label>
+          </div>
+          <div class="row">
+            <button id="btn-undo-token" class="mini">↩️ ย้อนหมาก</button>
+            <button id="btn-clear-tokens" class="mini">🧹 ล้างหน้านี้</button>
+            <button id="btn-clear-all-tokens" class="mini danger">🗑️ ล้างทุกแมพ</button>
           </div>
         </div>
-        <div class="row" id="map-selector"></div>
-      </div>
-
-      <!-- GM SANDBOX / BROADCAST SYNC BAR (Preview -> Push Live to Player Tab!) -->
-      <div id="broadcast-bar" class="inner row between" style="padding:7px 11px;border-color:var(--gold)">
-        <div class="row">
-          <strong id="sync-status-text" style="font-size:12px">🔒 โหมดเตรียมฉาก (Preview): แก้ไขส่วนตัวได้อิสระ จอผู้เล่นจะไม่เปลี่ยนจนกว่าจะกดซิงก์</strong>
-        </div>
-        <div class="row">
-          <button id="btn-push-live" class="mini primary" title="ส่งฉาก หมอก หมาก และสถานะทั้งหมดขึ้นจอผู้เล่นทันที (Ctrl+Enter)">🚀 ซิงก์ขึ้นจอผู้เล่น</button>
-          <button id="btn-discard-draft" class="mini hidden" title="ยกเลิกการแก้ไขและดึงกระดาน DM กลับไปตรงกับจอผู้เล่น">↩️ ดึงกลับสภาพจอผู้เล่น</button>
-          <button id="btn-sync-mode-toggle" class="mini" title="สลับระหว่างโหมดเตรียมฉาก (กดซิงก์เอง) กับซิงก์สดอัตโนมัติ">🔒 เตรียมฉาก (กดซิงก์เอง)</button>
-        </div>
-      </div>
-
-      <!-- Zoom, Pan & 5-ft Distance Ruler Bar -->
-      <div class="row between" style="border-top:1px solid var(--border);padding-top:8px">
-        <div class="row">
-          <span class="muted" style="font-weight:700">🔍 มุมกล้อง:</span>
-          <button id="btn-zoom-out" class="mini" title="ซูมออก">➖</button>
-          <strong id="zoom-label" style="min-width:44px;text-align:center;font-size:12px">100%</strong>
-          <button id="btn-zoom-in" class="mini" title="ซูมเข้า">➕</button>
-          <button id="btn-zoom-reset" class="mini">🎯 พอดีจอ</button>
-          <button id="btn-pan-mode" class="mini" title="ลากเลื่อนดูส่วนต่างๆ ของแมพ (หรือกด Alt+ลาก / ล้อเมาส์ซูม)">✋ เลื่อนจอ</button>
-          <button id="btn-ruler-mode" class="mini" title="ลากวัดระยะทางเป็นฟุต (1 ช่อง = 5 ฟุต)">📏 วัดระยะ (ฟุต)</button>
-          <label class="row muted" style="gap:4px;cursor:pointer;margin-left:4px">
-            <input id="chk-sync-zoom" type="checkbox" /> 🔗 ซิงก์ซูมไปจอผู้เล่น
-          </label>
-        </div>
-        <span id="ruler-readout" class="pill accent hidden"></span>
       </div>
 
       <!-- DRAWER: CUSTOM MAP UPLOAD -->
       <div id="drawer-upload" class="drawer-box hidden">
         <div class="row between">
-          <strong>📂 เพิ่มแผนที่เองจากเครื่อง (รองรับ JPG / PNG / WebP เช่นจาก Inkarnate / Dungeondraft)</strong>
+          <strong>📂 เพิ่มแผนที่เองจากเครื่อง (JPG / PNG / WebP)</strong>
           <button class="mini" onclick="toggleDrawer(null)">▲ พับเก็บ</button>
         </div>
         <div class="row">
@@ -284,24 +376,6 @@
           <span class="muted">×</span>
           <input id="up-map-rows" type="number" value="18" min="4" max="80" style="width:62px" title="จำนวนช่องแนวตั้ง" />
           <button id="btn-add-custom-map" class="mini primary">✅ เพิ่มและเปิดแมพนี้</button>
-        </div>
-      </div>
-
-      <!-- Compact Collapsible Drawer Bar (All Trays Folded by Default — Anti-Spoiler!) -->
-      <div class="row between" style="border-top:1px solid var(--border);padding-top:9px">
-        <div class="row">
-          <button data-drawer="heroes" class="drawer-btn">🛡️ หมากผู้เล่น (8) ▾</button>
-          <button data-drawer="monsters" class="drawer-btn">👹 หมากมอน/บอส ▾</button>
-          <button data-drawer="traps" class="drawer-btn">⚠️ กับดัก/จุดลับ ▾</button>
-          <button data-drawer="fog" class="drawer-btn">🌫️ หมอกบังแผนที่ <span id="fog-badge" class="muted"></span> ▾</button>
-          <button data-drawer="init" class="drawer-btn">⚔️ ลำดับเทิร์น <span id="init-badge" class="muted"></span> ▾</button>
-          <button id="btn-select-mode" class="mini" title="โหมดลากคลุมเลือกหลายหมาก / เดินหมากปกติ (Esc)">🔲 ลากคลุมเลือก</button>
-          <span id="active-brush-pill" class="pill accent">กำลังเลือก: —</span>
-        </div>
-        <div class="row">
-          <button id="btn-undo-token" class="mini">↩️ ย้อนหมาก</button>
-          <button id="btn-clear-tokens" class="mini">🧹 ล้างหน้านี้</button>
-          <button id="btn-clear-all-tokens" class="mini danger">🗑️ ล้างทุกแมพ</button>
         </div>
       </div>
 
@@ -465,7 +539,7 @@
         </div>
       </div>
 
-      <!-- MAP STAGE + LEGEND -->
+      <!-- MAP STAGE + CLEAN SIDEBAR -->
       <div class="map-layout">
         <div id="map-viewport" class="map-viewport">
           <div id="map-stage" class="map-stage">
@@ -475,6 +549,17 @@
             <canvas id="ruler-canvas" class="ruler-canvas hidden" width="960" height="720"></canvas>
             <div id="marquee-box" class="marquee-box hidden"></div>
           </div>
+          <!-- Floating Camera Controls (Bottom-Right Corner) -->
+          <div class="map-float-cam" onpointerdown="event.stopPropagation()">
+            <button id="btn-zoom-out" title="ซูมออก">➖</button>
+            <span id="zoom-label" style="min-width:38px;text-align:center;font-size:11px;font-weight:700;color:#eef1f7">100%</span>
+            <button id="btn-zoom-in" title="ซูมเข้า">➕</button>
+            <button id="btn-zoom-reset" title="พอดีจอ">🎯</button>
+            <span class="cam-sep"></span>
+            <button id="btn-pan-mode" title="เลื่อนดูแผนที่ (Pan)">✋</button>
+            <button id="btn-ruler-mode" title="วัดระยะฟุต (1 ช่อง = 5 ฟุต)">📏</button>
+          </div>
+          <span id="ruler-readout" class="map-float-readout hidden"></span>
         </div>
         <div class="hide-in-stream" style="display:flex;flex-direction:column;gap:10px">
           <div class="inner">
@@ -482,11 +567,29 @@
             <div id="map-sub" class="muted" style="margin-bottom:8px"></div>
             <ul id="map-legend"></ul>
           </div>
-          <div class="inner muted">
-            <strong style="color:var(--text)">🔒 วิธีแชร์จอไม่ให้ผู้เล่นเห็นสปอยล์:</strong>
-            <br>1. กด <strong>📺 เปิดหน้าต่างผู้เล่น</strong> แล้วแชร์เฉพาะหน้าต่างนั้นใน Discord (หรือใช้ <strong>🖥️ โหมดสตรีมเต็มจอ</strong> + พับถาดหมากไว้)
-            <br>2. เปิด <strong>🌫️ หมอกบังแผนที่</strong> แล้วกดคลุมทั้งแมพ มอนสเตอร์ในหมอกจะหายจากจอผู้เล่นจนกว่า DM จะปัดเปิดห้อง!
+          <!-- Casual Quick Dice Box right beside the map -->
+          <div class="inner" style="display:flex;flex-direction:column;gap:6px">
+            <div class="row between">
+              <strong style="font-size:12px">🎲 ทอยเต๋าด่วน (DM)</strong>
+              <span id="mini-roll-out" class="muted">คลิกเพื่อทอย</span>
+            </div>
+            <div class="row">
+              <button class="mini" onclick="miniRoll('1d20')">d20</button>
+              <button class="mini" onclick="miniRoll('2d20kh1')">Adv</button>
+              <button class="mini" onclick="miniRoll('2d20kl1')">Dis</button>
+              <button class="mini" onclick="miniRoll('1d8')">d8</button>
+              <button class="mini" onclick="miniRoll('2d6')">2d6</button>
+              <button class="mini primary" onclick="miniRoll('mist')">☁️ หมอก</button>
+            </div>
           </div>
+          <details class="inner casual-guide">
+            <summary>💡 วิธีใช้งานแบบง่ายใน 3 ขั้น ▾</summary>
+            <div class="muted" style="margin-top:6px;line-height:1.6">
+              1. กด <strong>📺 แชร์จอผู้เล่น</strong> (มุมขวาบน) แล้วเลือกแชร์เฉพาะแท็บนั้นใน Discord<br>
+              2. เลือกแผนที่จากช่องบนซ้าย วางหมาก <strong>🛡️ ผู้เล่น</strong> / <strong>👹 มอน</strong> หรือเปิด <strong>🌫️ หมอก</strong><br>
+              3. จัดฉากเสร็จกด <strong>🚀 ส่งขึ้นจอเพื่อน</strong> (หรือ <code>Ctrl+Enter</code>) ภาพถึงจะเปลี่ยนบนจอผู้เล่น ปลอดภัย 100%!
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -738,10 +841,12 @@
     if (!state.fogByMap) state.fogByMap = {};
     if (!state.initiative) state.initiative = { round: 1, index: 0, entries: [] };
 
-    let syncMode = safeStorage.get(SYNC_MODE_KEY) || 'manual'; // 'manual' (GM Sandbox) | 'auto' (Instant Live)
+    let syncMode = safeStorage.get(SYNC_MODE_KEY) || 'manual'; // 'manual' (DM Sandbox) | 'auto' (Instant Live)
     let liveSnapshotRaw = safeStorage.get(LIVE_KEY);
+    let initialLiveSeed = null;
     if (!IS_PLAYER_VIEW && !liveSnapshotRaw) {
       liveSnapshotRaw = JSON.stringify(state);
+      initialLiveSeed = liveSnapshotRaw;
       safeStorage.set(LIVE_KEY, liveSnapshotRaw);
     }
 
@@ -818,24 +923,24 @@
 
       if (syncMode === 'auto') {
         bar.style.borderColor = '#22c55e';
-        txt.innerHTML = '<span style="color:#4ade80">🟢 ซิงก์สดอัตโนมัติ:</span> ทุกการขยับจะแสดงบนจอผู้เล่นทันที';
+        txt.innerHTML = '<span style="color:#4ade80">🟢 ซิงก์สดอัตโนมัติ</span> <span class="muted">— ทุกการขยับจะขึ้นจอเพื่อนทันที</span>';
         pushBtn.className = 'mini';
-        pushBtn.textContent = '📡 ซิงก์ซ้ำอีกครั้ง';
+        pushBtn.textContent = '📡 ซิงก์ซ้ำ';
         discBtn.classList.add('hidden');
-        modeBtn.textContent = '🟢 ซิงก์สด (กดเปลี่ยนเป็นเตรียมฉาก)';
+        modeBtn.textContent = 'สลับเป็นซ้อมฉาก DM';
       } else {
-        modeBtn.textContent = '🔒 เตรียมฉาก (กดเปลี่ยนเป็นซิงก์สด)';
+        modeBtn.textContent = 'สลับเป็นซิงก์สด';
         if (dirty) {
           bar.style.borderColor = '#f59e0b';
-          txt.innerHTML = '<span style="color:#fbbf24">🟠 โหมดเตรียมฉาก (GM Preview):</span> มีการแก้ไขที่ยังไม่ส่งขึ้นจอผู้เล่น (จอผู้เล่นยังค้างภาพเดิมปลอดภัย!)';
+          txt.innerHTML = '<span style="color:#fbbf24">🟠 มีจุดแก้ไขใหม่</span> <span class="muted">— ยังไม่ส่งขึ้นจอเพื่อน (กดส่งเมื่อพร้อม)</span>';
           pushBtn.className = 'mini sync-pending';
-          pushBtn.textContent = '🚀 ซิงก์ขึ้นจอผู้เล่น (มีอัปเดต!)';
+          pushBtn.textContent = '🚀 ส่งขึ้นจอเพื่อน!';
           discBtn.classList.remove('hidden');
         } else {
           bar.style.borderColor = 'var(--border)';
-          txt.innerHTML = '<span style="color:#93c5fd">🔒 โหมดเตรียมฉาก (GM Preview):</span> จอผู้เล่นตรงกับปัจจุบันแล้ว — ขยับ/เปิดหมอกลองก่อนแล้วค่อยกดซิงก์ได้';
+          txt.innerHTML = '<span style="color:#93c5fd">🔒 โหมดซ้อมฉาก DM</span> <span class="muted">— จอเพื่อนตรงกันแล้ว แก้ไขส่วนตัวได้อิสระ</span>';
           pushBtn.className = 'mini primary';
-          pushBtn.textContent = '✅ จอผู้เล่นตรงกันแล้ว';
+          pushBtn.textContent = '✅ ตรงกับจอเพื่อนแล้ว';
           discBtn.classList.add('hidden');
         }
       }
@@ -1000,10 +1105,15 @@
       }
       document.querySelectorAll('.tab-btn').forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
 
+      document.getElementById('btn-settings-toggle').onclick = () => {
+        document.getElementById('settings-panel').classList.toggle('hidden');
+      };
+
       window.toggleDrawer = (name) => {
         openDrawer = (openDrawer === name) ? null : name;
-        ['heroes', 'monsters', 'traps', 'fog', 'init', 'upload'].forEach(d => {
-          document.getElementById('drawer-' + d).classList.toggle('hidden', openDrawer !== d);
+        ['heroes', 'monsters', 'traps', 'fog', 'init', 'tools', 'upload'].forEach(d => {
+          const el = document.getElementById('drawer-' + d);
+          if (el) el.classList.toggle('hidden', openDrawer !== d);
         });
         document.querySelectorAll('.drawer-btn').forEach(b => {
           b.classList.toggle('active-tool', b.dataset.drawer === openDrawer);
@@ -1014,14 +1124,14 @@
       document.getElementById('btn-stream-mode').onclick = (e) => {
         const on = document.body.classList.toggle('stream-mode');
         e.target.classList.toggle('primary', on);
-        e.target.textContent = on ? '🗗 ออกจากโหมดเต็มจอ' : '🖥️ โหมดสตรีมเต็มจอ';
+        e.target.textContent = on ? '🗗 ออกจากโหมดเต็มจอ' : '🖥️ โหมดเต็มจอ';
         if (on) toggleDrawer(null);
       };
 
       document.getElementById('btn-player-preview').onclick = (e) => {
         playerPreview = !playerPreview;
         e.target.classList.toggle('primary', playerPreview);
-        e.target.textContent = playerPreview ? '👁️ กำลังดูมุมผู้เล่น' : '👁️ มุมผู้เล่น';
+        e.target.textContent = playerPreview ? '👁️ กำลังดูมุมผู้เล่น' : '👁️ ลองดูมุมผู้เล่น';
         if (playerPreview) { toggleDrawer(null); setFogMode('off'); }
         renderTokens();
         renderFogUI();
@@ -1031,24 +1141,26 @@
         const pill = document.getElementById('active-brush-pill');
         const selBtn = document.getElementById('btn-select-mode');
         const isSelectMode = fogPaintMode === 'off' && !panMode && !rulerMode && !state.activeToken;
-        selBtn.classList.toggle('active-tool', isSelectMode);
+        if (selBtn) selBtn.classList.toggle('active-tool', isSelectMode);
         document.getElementById('btn-pan-mode').classList.toggle('primary', panMode);
         document.getElementById('btn-ruler-mode').classList.toggle('primary', rulerMode);
         document.getElementById('map-viewport').classList.toggle('panning', panMode);
         document.getElementById('ruler-canvas').classList.toggle('active', rulerMode);
         document.getElementById('ruler-canvas').classList.toggle('hidden', !rulerMode);
-        if (rulerMode) { pill.textContent = '📏 กำลังวัดระยะ (ลากบนแมพ)'; return; }
-        if (panMode) { pill.textContent = '✋ กำลังเลื่อนจอ (ลากเพื่อแพน)'; return; }
+        if (rulerMode) { pill.textContent = '📏 โหมดวัดระยะ (ลากบนแมพ)'; pill.classList.remove('hidden'); return; }
+        if (panMode) { pill.textContent = '✋ โหมดเลื่อนจอ'; pill.classList.remove('hidden'); return; }
         if (fogPaintMode !== 'off') {
           pill.textContent = fogPaintMode === 'reveal' ? '🔦 กำลังเปิดหมอก' : '🌑 กำลังปิดหมอก';
+          pill.classList.remove('hidden');
           return;
         }
         if (!state.activeToken) {
-          pill.textContent = 'โหมดลากคลุม / เดินหมาก';
+          pill.classList.add('hidden');
           return;
         }
         const p = TOKEN_PRESETS.find(t => t.id === state.activeToken);
-        pill.textContent = p ? `พร้อมวาง: ${p.label} (ลาก=คลุมเลือก)` : 'กำลังเลือก: —';
+        if (p) { pill.textContent = `📍 จิ้มแมพเพื่อวาง: ${p.label} (Esc ยกเลิก)`; pill.classList.remove('hidden'); }
+        else { pill.classList.add('hidden'); }
       }
 
       // Zoom, Pan & 5-ft Distance Ruler Logic
@@ -1331,21 +1443,36 @@
       fogCanvas.addEventListener('pointerup', endFogPaint);
       fogCanvas.addEventListener('pointercancel', endFogPaint);
 
-      // Map & Tokens
+      // Map & Tokens (Clean Grouped Dropdown + Prev/Next Steppers)
+      const MAP_GROUPS = [
+        { act: 'world', label: '🗺️ โลกและเมืองหลวง' },
+        { act: 'act1', label: '⚱️ Act I — หมู่บ้าน & สุสานใต้โบสถ์ (2 ชั้น)' },
+        { act: 'act2', label: '⛏️ Act II — เมืองหลวง โรงหลอม เหมือง & หอสมุด' },
+        { act: 'act3', label: '🔭 Act III — สะพานขาด & หอสังเกตการณ์ (2 ชั้น)' },
+        { act: 'act4', label: '👑 Act IV — ยอดหอคอยบอสใหญ่' },
+        { act: 'custom', label: '📂 แผนที่ที่อัปโหลดเอง' },
+      ];
       function renderMap() {
         const allMaps = getAllMaps();
         const m = allMaps.find(x => x.id === state.mapId) || MAPS[0];
-        const actEl = document.getElementById('map-act-filter');
-        const filters = customMaps.length ? [...ACT_FILTERS, { id:'custom', label:`📂 แมพเอง (${customMaps.length})` }] : ACT_FILTERS;
-        actEl.innerHTML = filters.map(f => `<button data-act="${f.id}" class="mini ${activeActFilter===f.id?'primary':''}">${f.label}</button>`).join('');
-        actEl.querySelectorAll('button').forEach(b => b.onclick = () => { activeActFilter = b.dataset.act; renderMap(); });
+        const dd = document.getElementById('map-select');
+        dd.innerHTML = MAP_GROUPS.map(g => {
+          const items = allMaps.filter(x => x.act === g.act);
+          if (!items.length) return '';
+          return `<optgroup label="${g.label}">${items.map(x => `<option value="${x.id}" ${x.id===state.mapId?'selected':''}>${x.label}</option>`).join('')}</optgroup>`;
+        }).join('');
+        dd.onchange = () => {
+          state.mapId = dd.value; selectedTokenIndices.clear(); resetCamera(); save(); renderMap();
+        };
+        const stepMap = delta => {
+          const idx = allMaps.findIndex(x => x.id === state.mapId);
+          const next = allMaps[(idx + delta + allMaps.length) % allMaps.length];
+          if (!next) return;
+          state.mapId = next.id; selectedTokenIndices.clear(); resetCamera(); save(); renderMap();
+        };
+        document.getElementById('btn-map-prev').onclick = () => stepMap(-1);
+        document.getElementById('btn-map-next').onclick = () => stepMap(1);
 
-        const visibleMaps = activeActFilter === 'all' ? allMaps : allMaps.filter(x => x.act === activeActFilter);
-        const sel = document.getElementById('map-selector');
-        sel.innerHTML = visibleMaps.map(x => `<button data-m="${x.id}" class="mini ${x.id===state.mapId?'primary':''}">${x.label}</button>`).join('');
-        sel.querySelectorAll('button').forEach(b => b.onclick = () => {
-          state.mapId = b.dataset.m; selectedTokenIndices.clear(); resetCamera(); save(); renderMap();
-        });
         renderSizeBtns();
         document.getElementById('map-image').src = m.img;
         document.getElementById('map-title').textContent = m.title;
@@ -1728,7 +1855,7 @@
       };
       document.getElementById('btn-undo-token').onclick = () => { (state.tokensByMap[state.mapId]||[]).pop(); selectedTokenIndices.clear(); save(); renderTokens(); };
       document.getElementById('btn-clear-tokens').onclick = () => { state.tokensByMap[state.mapId] = []; selectedTokenIndices.clear(); save(); renderTokens(); };
-      document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ทั้ง 7 ใบใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIndices.clear(); save(); renderTokens(); };
+      document.getElementById('btn-clear-all-tokens').onclick = () => { if (!confirm('ล้างหมากทั้งหมดจากทุกแผนที่ใช่หรือไม่?')) return; state.tokensByMap = {}; selectedTokenIndices.clear(); save(); renderTokens(); };
 
       // Initiative Tracker
       function renderInitiative() {
@@ -1807,8 +1934,8 @@
       function renderTrackers() {
         const hh = String(state.hour).padStart(2,'0');
         document.getElementById('hdr-time').textContent = `วันที่ ${state.day} • ${hh}:00 น.`;
-        document.getElementById('hdr-clock').textContent = `Eclipse ${state.clock}/10`;
-        document.getElementById('hdr-lantern').textContent = `ตะเกียง ${state.lantern} ชม.`;
+        document.getElementById('hdr-clock').textContent = `🌑 ${state.clock}/10`;
+        document.getElementById('hdr-lantern').textContent = `🏮 ${state.lantern} ชม.`;
         document.getElementById('clock-val').textContent = `${state.clock} / 10`;
         document.getElementById('clock-bars').innerHTML = Array.from({length:10},(_,i)=>`<div class="clock-cell ${i<state.clock?'on':''}"></div>`).join('');
         document.getElementById('clock-stage').innerHTML = state.clock>=9?'<strong>9–10 มหาสุริยคราส!</strong> Final Siege ทันที':state.clock>=6?'<strong>6–8 รัตติกาลอำมหิต:</strong> ห้าม Long Rest นอก Sanctuary; ฮีลในที่มืดลดครึ่ง':state.clock>=3?'<strong>3–5 อัสดงคืบคลาน:</strong> Darkvision ลดครึ่ง; Undead +1 Attack':'<strong>0–2 รุ่งสางสลัว:</strong> ปกติ ตะเกียง 1 ขวด = 6 ชม.';
@@ -1856,6 +1983,22 @@
         pushLog(`🎲 ${expr} → [${rs.join(', ')}]${mod?(mod>0?' + '+mod:' - '+Math.abs(mod)):''} = <strong>${tot}</strong>`);
       };
       window.rollMistEncounter = () => { const v = Math.floor(Math.random()*8)+1; pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`); };
+      window.miniRoll = expr => {
+        const out = document.getElementById('mini-roll-out');
+        const r = n => Math.floor(Math.random()*n)+1;
+        if (expr === 'mist') {
+          const v = r(8);
+          out.innerHTML = `<strong style="color:var(--gold)">หมอก ${v}:</strong> ${MIST_TABLE[v-1].split('—')[0]}`;
+          pushLog(`🌫️ หมอก (1d8=${v}): ${MIST_TABLE[v-1]}`);
+          return;
+        }
+        if (expr === '2d20kh1') { const a=r(20),b=r(20); out.innerHTML = `Adv [${a},${b}] = <strong style="color:var(--gold)">${Math.max(a,b)}</strong>`; quickRoll(expr); return; }
+        if (expr === '2d20kl1') { const a=r(20),b=r(20); out.innerHTML = `Dis [${a},${b}] = <strong style="color:var(--gold)">${Math.min(a,b)}</strong>`; quickRoll(expr); return; }
+        const m = expr.match(/^(\d+)d(\d+)$/); if (!m) return;
+        const rs = Array.from({length:+m[1]},()=>r(+m[2])), tot = rs.reduce((a,b)=>a+b,0);
+        out.innerHTML = `${expr} → <strong style="color:var(--gold)">${tot}</strong>`;
+        pushLog(`🎲 ${expr} → [${rs.join(', ')}] = <strong>${tot}</strong>`);
+      };
 
       function renderHeroes() {
         document.getElementById('heroes-grid').innerHTML = HEROES.map(h => {
@@ -1953,7 +2096,12 @@
       applyWebTheme(safeStorage.get('aethel_varn_web_theme') || 'dark');
       document.getElementById('btn-theme-toggle').onclick = () => applyWebTheme(document.body.classList.contains('light-mode') ? 'dark' : 'light');
 
-      renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters(); renderBroadcastBar();
+      renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
+      if (!safeStorage.get(LIVE_KEY) || liveSnapshotRaw === initialLiveSeed) {
+        liveSnapshotRaw = JSON.stringify(state);
+        safeStorage.set(LIVE_KEY, liveSnapshotRaw);
+      }
+      renderBroadcastBar();
     }
   </script>
 </body>
