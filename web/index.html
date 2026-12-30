@@ -687,6 +687,12 @@
     const TAINT_TIERS = [['บริสุทธิ์','ปกติ'],['เสียงกระซิบ','✨ Adv. Arcana/Religion | ☠️ Disadv. Perception >30ft'],['โลหิตสีเทา','✨ +1d4 Necrotic | ☠️ Max HP ลดเท่าเลเวล'],['ตากระจก','✨ มองเห็นใน Magical Darkness | ☠️ ฮีลแสงลด 50%'],['เงาแยกส่วน','✨ HP 0 กลับมา 1 HP (1/วัน) | ☠️ Disadv. Persuasion'],['กลวงเปล่า','☠️ เสียสติ กลายเป็น NPC ของ DM!']];
     const FACTIONS_META = [{key:'wardens',name:'ภาคีผู้เฝ้าสุริยัน',ally:'คลังแสง & บ่อชำระล้างฟรี',enemy:'โดนมือสังหารล่า'},{key:'lantern',name:'สหภาพโคมไฟ',ally:'ของครึ่งราคา + รถม้าลับ',enemy:'ร้านค้าคว่ำบาตร'},{key:'mirror',name:'กลุ่มผู้กระซิบในกระจก',ally:'คัมภีร์ & ทางลับหอคอย',enemy:'โดนสาป/ขัดขวาง'}];
 
+    const _memStore = {};
+    const safeStorage = {
+      get(k) { try { return localStorage.getItem(k); } catch (_) { return _memStore[k] ?? null; } },
+      set(k, v) { _memStore[k] = String(v); try { localStorage.setItem(k, v); } catch (_) {} },
+      remove(k) { delete _memStore[k]; try { localStorage.removeItem(k); } catch (_) {} }
+    };
     const KEY = 'aethel_varn_web_v3';
     const defaultHeroTrack = () => Object.fromEntries(HEROES.map(h => [h.id, { hp: h.hp, taint: 0 }]));
     const defaultState = () => ({
@@ -703,7 +709,7 @@
       heroTrack: defaultHeroTrack()
     });
 
-    let state = Object.assign(defaultState(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+    let state = Object.assign(defaultState(), JSON.parse(safeStorage.get(KEY) || '{}'));
     if (!state.heroTrack) state.heroTrack = defaultHeroTrack();
     if (!state.fogByMap) state.fogByMap = {};
     if (!state.initiative) state.initiative = { round: 1, index: 0, entries: [] };
@@ -764,7 +770,7 @@
     }
 
     function save() {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      safeStorage.set(KEY, JSON.stringify(state));
       syncPlayerWindow();
     }
 
@@ -839,9 +845,9 @@
           renderPlayerShell();
         }
       });
-      let lastRaw = localStorage.getItem(KEY) || '';
+      let lastRaw = safeStorage.get(KEY) || '';
       setInterval(() => {
-        const raw = localStorage.getItem(KEY) || '';
+        const raw = safeStorage.get(KEY) || '';
         if (raw && raw !== lastRaw) {
           lastRaw = raw;
           try { state = JSON.parse(raw); renderPlayerShell(); } catch (_) {}
@@ -1796,7 +1802,7 @@
 
       document.getElementById('btn-reset-all').onclick = () => {
         if (!confirm('รีเซ็ตสถานะทั้งหมด (หมากทุกแมพ, หมอกบังแผนที่, ลำดับเทิร์น, Eclipse Clock, เวลา/ตะเกียง, 3 ขั้วอำนาจ, HP/Taint ผู้เล่น และประวัติทอยเต๋า) กลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
-        localStorage.removeItem(KEY);
+        safeStorage.remove(KEY);
         state = defaultState(); selectedTokenIndices.clear(); logs.length = 0; taintEl.value = 0;
         setFogMode('off'); toggleDrawer(null);
         save(); renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes();
@@ -1810,9 +1816,9 @@
       const applyWebTheme = (mode) => {
         document.body.classList.toggle('light-mode', mode === 'light');
         document.getElementById('btn-theme-toggle').textContent = mode === 'light' ? '🌙 โหมดมืด' : '☀️ โหมดสว่าง';
-        localStorage.setItem('aethel_varn_web_theme', mode);
+        safeStorage.set('aethel_varn_web_theme', mode);
       };
-      applyWebTheme(localStorage.getItem('aethel_varn_web_theme') || 'dark');
+      applyWebTheme(safeStorage.get('aethel_varn_web_theme') || 'dark');
       document.getElementById('btn-theme-toggle').onclick = () => applyWebTheme(document.body.classList.contains('light-mode') ? 'dark' : 'light');
 
       renderPalette(); renderMap(); renderTrapAlert(); renderInitiative(); renderTrackers(); updateTaint(); renderLog(); renderHeroes(); renderMonsters();
